@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy Nutrition Label with Onboarding Grid + Switchable Sets</title>
+<style>
+  body { margin:0; font-family: ui-sans-serif, system-ui; background:#EEEFF2; display:grid; place-items:center; }
+  .frame { width: min(100%, 420px); }
+  .card { background:#FAFAFA; border:4px solid #0B0C0D; border-radius:28px; overflow:hidden; box-shadow:0 2px 0 #0B0C0D; }
+
+  /* Top of main card */
+  .pad{padding:16px}
+  .title{font-size:1.4rem; font-weight:900;}
+  .btn{appearance:none; border:2px solid #0B0C0D; border-radius:12px; background:#fff; padding:8px 12px; font-weight:800}
+
+  /* Deck (full-screen) */
+  .deck { position:fixed; inset:0; background:#FAFAFA; display:none; flex-direction:column; padding:14px; gap:12px; overflow:auto; }
+  .deck.open { display:flex; }
+  .toolbar{display:grid; grid-template-columns:1fr auto auto; gap:8px; align-items:center}
+  .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .seg{display:inline-grid; grid-auto-flow:column; border:2px solid #0B0C0D; border-radius:16px; overflow:hidden}
+  .seg button{border:0; background:#fff; padding:8px 12px; font-weight:800}
+  .seg button+button{border-left:2px solid #0B0C0D}
+  .seg [aria-pressed="true"]{background:#EDEFF5}
+  select{border:2px solid #0B0C0D; border-radius:12px; padding:8px; background:#fff; font:inherit; font-weight:700}
+
+  .section{display:grid; gap:8px}
+  .section-label { font-weight:900; font-size:1.05rem; margin-top:8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(152px, 1fr)); gap:12px; }
+  .grid-card { border:3px solid #0B0C0D; border-radius:16px; padding:10px; background:white; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; min-height:148px}
+  .grid-card h3 { font-size:1rem; margin:0 0 6px; }
+  .grid-card p { font-size:0.86rem; margin:0; flex:1; }
+  .grid-card .example { font-size:0.75rem; background:#EDEFF5; border-radius:8px; padding:4px; margin-top:6px; }
+
+  /* Editor modal */
+  .modal{position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.45)}
+  .modal.open{display:grid}
+  .panel{width:min(96vw, 560px); max-height:85vh; overflow:auto; background:#fff; border:4px solid #0B0C0D; border-radius:20px; padding:12px; display:grid; gap:10px}
+  .panel h2{margin:0; font-size:1.2rem}
+  label{display:grid; gap:4px; font-size:.95rem}
+  input, textarea{width:100%; font:inherit; padding:10px; border:2px solid #0B0C0D; border-radius:12px}
+  textarea{min-height:80px}
+  .panel .row{justify-content:flex-end}
+
+  /* Import/Export area */
+  .io{display:none}
+
+  /* Small-screen stacking */
+  @media (max-width:520px){
+    .toolbar{grid-template-columns:1fr;}
+    .row{justify-content:flex-start}
+    .grid{grid-template-columns:repeat(auto-fill, minmax(140px, 1fr));}
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="card">
+    <div class="pad">
+      <div class="title">Privacy Nutrition Label</div>
+      <button id="learnBtn" class="btn">Learn CI & 14D</button>
+    </div>
+  </div>
+</div>
+
+<!-- FULL-SCREEN DECK -->
+<div class="deck" id="deck">
+  <div class="toolbar">
+    <div class="row">
+      <label for="setSelect" style="font-weight:800">Set:</label>
+      <select id="setSelect" aria-label="Choose dataset"></select>
+      <button id="newSet" class="btn" title="Create a new set">New</button>
+      <button id="dupSet" class="btn" title="Duplicate current set">Duplicate</button>
+      <button id="delSet" class="btn" title="Delete current set">Delete</button>
+    </div>
+    <div class="row">
+      <div class="seg" role="toolbar" aria-label="Mode">
+        <button id="modeKid" aria-pressed="true">Kid</button>
+        <button id="modeSci" aria-pressed="false">Sci</button>
+      </div>
+    </div>
+    <div class="row">
+      <button id="exportSet" class="btn">Export</button>
+      <button id="importSet" class="btn">Import</button>
+      <button id="openLabel" class="btn" title="Open compact label">Open Label</button>
+      <button id="closeDeck" class="btn">Close</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">CI Elements</div>
+    <div class="grid" id="ciGrid"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">14 Dimensions (5 suits)</div>
+    <div class="grid" id="dimGrid"></div>
+  </div>
+
+  <textarea id="ioArea" class="io" aria-label="Import/Export JSON"></textarea>
+</div>
+
+<!-- EDITOR MODAL -->
+<div class="modal" id="editor">
+  <div class="panel" role="dialog" aria-modal="true" aria-label="Edit card">
+    <h2 id="editHeading">Edit Card</h2>
+    <label>Kid Title<input id="kidTitle"></label>
+    <label>Kid Text<textarea id="kidText"></textarea></label>
+    <label>Sci Title<input id="sciTitle"></label>
+    <label>Sci Text<textarea id="sciText"></textarea></label>
+    <label>Example<input id="exampleTxt"></label>
+    <div class="row">
+      <button id="saveCard" class="btn">Save</button>
+      <button id="cancelEdit" class="btn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // Canonical label key from ci-00
+  const LABEL_STORE_KEY = 'priv_nutri_exec_v1';
+  const enc = new TextEncoder(); const dec = new TextDecoder();
+  const b64e = str => btoa(String.fromCharCode(...enc.encode(str)));
+  const b64d = b64 => dec.decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+  const STORAGE_KEY = 'PRIV_DECK_SETS_v1';
+  const DEFAULT_SETS = {
+    current: 'School',
+    sets: {
+      'School': {
+        ciSlides: [
+          {kidTitle:'Where & When',sciTitle:'Context',kidText:'When and where stuff happens',sciText:'Social domain and setting for information flows',example:'At school during class hours'},
+          {kidTitle:'Who',sciTitle:'Actors',kidText:'Who is involved',sciText:'Senders, recipients, and subjects in a flow',example:'Teacher and parent'},
+          {kidTitle:'What Info',sciTitle:'Attributes',kidText:'What is shared',sciText:'Types of information transmitted',example:'Student grades'},
+          {kidTitle:'Rules',sciTitle:'Transmission Principles',kidText:'How info moves',sciText:'Norms and constraints on information flow',example:'Only shared with the principal'},
+          {kidTitle:'Okay or Not?',sciTitle:'Norms & Violations',kidText:'If it\'s allowed or not',sciText:'Whether the flow conforms to contextual norms',example:'Allowed: teacher updates parent'}
+        ],
+        dimSlides: [
+          {kidTitle:'Coverage',sciTitle:'Quantitative Scope',kidText:'How many people are involved',sciText:'Breadth of population the rule applies to',example:'Only your class'},
+          {kidTitle:'Who Benefits',sciTitle:'Beneficiaries',kidText:'Who gets the good stuff',sciText:'Individuals or groups advantaged by the flow',example:'Students and parents'},
+          {kidTitle:'Whose Data',sciTitle:'Data Subject',kidText:'Whose info it is',sciText:'The person the data describes',example:'6th grade student'},
+          {kidTitle:'Offender',sciTitle:'Potential Violator',kidText:'Who might break the rule',sciText:'Actor who could breach the norm',example:'Ad network'},
+          {kidTitle:'Protected Against',sciTitle:'Protection From',kidText:'Who we\'re guarding from',sciText:'Entities the safeguards defend against',example:'Hackers'},
+          {kidTitle:'Thing Protected',sciTitle:'Protected Attribute',kidText:'The info kept safe',sciText:'Specific data safeguarded',example:'Home address'},
+          {kidTitle:'Delivers',sciTitle:'Value Delivered',kidText:'What good it gives',sciText:'Positive outcomes from appropriate flow',example:'Safer pickups'},
+          {kidTitle:'Not This',sciTitle:'Contrast Case',kidText:'What it\'s not like',sciText:'Opposite example to clarify scope',example:'Public leaderboard'},
+          {kidTitle:'How Kept Safe',sciTitle:'Security Mechanism',kidText:'How we keep it safe',sciText:'Technical or procedural safeguard',example:'End‑to‑end encryption'},
+          {kidTitle:'Who Keeps It Safe',sciTitle:'Safeguard Provider',kidText:'Who protects it',sciText:'Entity responsible for protection',example:'School IT'},
+          {kidTitle:'Why Allowed',sciTitle:'Justification',kidText:'Why it\'s okay',sciText:'Reason the flow is permitted',example:'Attendance tracking'},
+          {kidTitle:'Violation Act',sciTitle:'Breach Action',kidText:'What breaking looks like',sciText:'Specific act that violates norms',example:'Selling location data'},
+          {kidTitle:'Example Case',sciTitle:'Breach Example',kidText:'Story of a break',sciText:'Real‑world instance of violation',example:'2024 ExampleApp leaked GPS trails'}
+        ]
+      },
+      'Clinic': {
+        ciSlides: [
+          {kidTitle:'Where & When',sciTitle:'Context',kidText:'Where/when the visit happens',sciText:'Setting of care delivery',example:'Clinic at 2pm'},
+          {kidTitle:'Who',sciTitle:'Actors',kidText:'Who is involved',sciText:'Patient, clinician, staff',example:'Nurse and patient'},
+          {kidTitle:'What Info',sciTitle:'Attributes',kidText:'What is shared',sciText:'Symptoms, vitals, demographics',example:'Fever and cough'},
+          {kidTitle:'Rules',sciTitle:'Transmission Principles',kidText:'Who can see it',sciText:'Role‑based access, minimum necessary',example:'Only clinician on duty'},
+          {kidTitle:'Okay or Not?',sciTitle:'Norms & Violations',kidText:'Is it allowed?',sciText:'HIPAA/BAA compliance',example:'Allowed within care team'}
+        ],
+        dimSlides: [
+          {kidTitle:'Coverage',sciTitle:'Quantitative Scope',kidText:'How many patients',sciText:'Scope of affected population',example:'This clinic only'},
+          {kidTitle:'Who Benefits',sciTitle:'Beneficiaries',kidText:'Who gets help',sciText:'Patients & clinicians',example:'Faster triage'},
+          {kidTitle:'Whose Data',sciTitle:'Data Subject',kidText:'Whose info',sciText:'Patient under care',example:'Adult patient'},
+          {kidTitle:'Offender',sciTitle:'Potential Violator',kidText:'Who may break it',sciText:'Unvetted vendor',example:'Sales contractor'},
+          {kidTitle:'Protected Against',sciTitle:'Protection From',kidText:'Guard against',sciText:'Insurance advertisers',example:'Ad targeting'},
+          {kidTitle:'Thing Protected',sciTitle:'Protected Attribute',kidText:'Keep safe',sciText:'Symptoms & visit time',example:'Check‑in time'},
+          {kidTitle:'Delivers',sciTitle:'Value Delivered',kidText:'What good',sciText:'Fewer errors, faster care',example:'Quicker rooming'},
+          {kidTitle:'Not This',sciTitle:'Contrast Case',kidText:'Not like',sciText:'Public lobby poster',example:'Posting in hallway'},
+          {kidTitle:'How Kept Safe',sciTitle:'Security Mechanism',kidText:'How safe',sciText:'Encryption at rest, RBAC',example:'Role‑based access'},
+          {kidTitle:'Who Keeps It Safe',sciTitle:'Safeguard Provider',kidText:'Who protects',sciText:'Clinic IT + BAA vendor',example:'IT admin'},
+          {kidTitle:'Why Allowed',sciTitle:'Justification',kidText:'Why ok',sciText:'Care delivery & safety',example:'Medication safety'},
+          {kidTitle:'Violation Act',sciTitle:'Breach Action',kidText:'Bad act',sciText:'Use data for marketing',example:'Upselling ads'},
+          {kidTitle:'Example Case',sciTitle:'Breach Example',kidText:'Story',sciText:'Vendor misused symptom data',example:'2023 incident'}
+        ]
+      },
+      'Toy Camera': {
+        ciSlides: [
+          {kidTitle:'Where & When',sciTitle:'Context',kidText:'Where/when the toy is used',sciText:'Home environment & always‑on',example:'Living room all day'},
+          {kidTitle:'Who',sciTitle:'Actors',kidText:'Who is involved',sciText:'Child, parent, vendor',example:'Child & manufacturer'},
+          {kidTitle:'What Info',sciTitle:'Attributes',kidText:'What is captured',sciText:'Audio/video, faces, rooms',example:'Family video'},
+          {kidTitle:'Rules',sciTitle:'Transmission Principles',kidText:'How data moves',sciText:'Cloud storage & staff access',example:'Uploaded to vendor'},
+          {kidTitle:'Okay or Not?',sciTitle:'Norms & Violations',kidText:'Is that ok?',sciText:'Often misaligned with norms',example:'Risky by default'}
+        ],
+        dimSlides: [
+          {kidTitle:'Coverage',sciTitle:'Quantitative Scope',kidText:'How many homes',sciText:'Worldwide cloud',example:'Global users'},
+          {kidTitle:'Who Benefits',sciTitle:'Beneficiaries',kidText:'Who gets good',sciText:'Vendor features/training',example:'Novelty mode'},
+          {kidTitle:'Whose Data',sciTitle:'Data Subject',kidText:'Whose info',sciText:'Children & family',example:'Kids at home'},
+          {kidTitle:'Offender',sciTitle:'Potential Violator',kidText:'Who may break it',sciText:'Hackers/contractors',example:'Leaked clips'},
+          {kidTitle:'Protected Against',sciTitle:'Protection From',kidText:'Guard against',sciText:'Unknown third parties',example:'Data brokers'},
+          {kidTitle:'Thing Protected',sciTitle:'Protected Attribute',kidText:'Keep safe',sciText:'Home video & audio',example:'Room layout'},
+          {kidTitle:'Delivers',sciTitle:'Value Delivered',kidText:'What good',sciText:'Novelty, limited value',example:'Funny filters'},
+          {kidTitle:'Not This',sciTitle:'Contrast Case',kidText:'Not like',sciText:'Public livestream',example:'Open camera'},
+          {kidTitle:'How Kept Safe',sciTitle:'Security Mechanism',kidText:'How safe',sciText:'Weak passwords; cloud only',example:'123456'},
+          {kidTitle:'Who Keeps It Safe',sciTitle:'Safeguard Provider',kidText:'Who protects',sciText:'Vendor only',example:'Vendor staff'},
+          {kidTitle:'Why Allowed',sciTitle:'Justification',kidText:'Why ok',sciText:'Feature training data',example:'Improve model'},
+          {kidTitle:'Violation Act',sciTitle:'Breach Action',kidText:'Bad act',sciText:'Sharing clips with staff',example:'Internal viewing'},
+          {kidTitle:'Example Case',sciTitle:'Breach Example',kidText:'Story',sciText:'Staff watched private videos',example:'2022 report'}
+        ]
+      }
+    }
+  };
+
+  // Load state
+  let store = DEFAULT_SETS;
+  try{ const raw = localStorage.getItem(STORAGE_KEY); if(raw) store = JSON.parse(raw); }catch(e){}
+  function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); }
+
+  // DOM refs
+  const deck = document.getElementById('deck');
+  const setSelect = document.getElementById('setSelect');
+  const modeKid = document.getElementById('modeKid');
+  const modeSci = document.getElementById('modeSci');
+  const ciGrid = document.getElementById('ciGrid');
+  const dimGrid = document.getElementById('dimGrid');
+  const ioArea = document.getElementById('ioArea');
+
+  let mode = 'kid';
+  function setMode(m){ mode = m; modeKid.setAttribute('aria-pressed', m==='kid'); modeSci.setAttribute('aria-pressed', m==='sci'); try{ localStorage.setItem(LABEL_STORE_KEY+"_mode", m); }catch{} renderGrids(); persist(); }
+  modeKid.addEventListener('click', ()=> setMode('kid'));
+  modeSci.addEventListener('click', ()=> setMode('sci'));
+
+  function optionsFromStore(){
+    setSelect.innerHTML = Object.keys(store.sets).map(name=>`<option ${name===store.current?'selected':''}>${name}</option>`).join('');
+  }
+  optionsFromStore();
+
+  function currentSet(){ return store.sets[store.current]; }
+
+  function renderGrids(){
+    const set = currentSet();
+    // CI grid
+    ciGrid.innerHTML = '';
+    set.ciSlides.forEach((sl,i)=>{
+      const card = document.createElement('button');
+      card.className = 'grid-card';
+      card.innerHTML = `<h3>${sl.kidTitle} / ${sl.sciTitle}</h3><p>${mode==='kid'? sl.kidText : sl.sciText}</p><div class="example">${sl.example||''}</div>`;
+      card.addEventListener('click', ()=> editCard('ci', i));
+      ciGrid.appendChild(card);
+    });
+    // Dim grid
+    dimGrid.innerHTML = '';
+    set.dimSlides.forEach((sl,i)=>{
+      const card = document.createElement('button');
+      card.className = 'grid-card';
+      card.innerHTML = `<h3>${sl.kidTitle} / ${sl.sciTitle}</h3><p>${mode==='kid'? sl.kidText : sl.sciText}</p><div class="example">${sl.example||''}</div>`;
+      card.addEventListener('click', ()=> editCard('dim', i));
+      dimGrid.appendChild(card);
+    });
+  }
+
+  setSelect.addEventListener('change', ()=>{ store.current = setSelect.value; renderGrids(); persist(); });
+
+  document.getElementById('newSet').addEventListener('click', ()=>{
+    const name = prompt('Name for new set:');
+    if(!name) return;
+    if(store.sets[name]) return alert('A set with that name already exists.');
+    // Start from empty skeleton
+    store.sets[name] = { ciSlides: JSON.parse(JSON.stringify(DEFAULT_SETS.sets['School'].ciSlides)), dimSlides: JSON.parse(JSON.stringify(DEFAULT_SETS.sets['School'].dimSlides)) };
+    store.current = name; optionsFromStore(); renderGrids(); persist();
+  });
+
+  document.getElementById('dupSet').addEventListener('click', ()=>{
+    const name = prompt('Name for duplicated set:', store.current + ' Copy');
+    if(!name) return; if(store.sets[name]) return alert('A set with that name already exists.');
+    store.sets[name] = JSON.parse(JSON.stringify(currentSet()));
+    store.current = name; optionsFromStore(); renderGrids(); persist();
+  });
+
+  document.getElementById('delSet').addEventListener('click', ()=>{
+    const n = store.current; if(!confirm('Delete set "'+n+'"?')) return;
+    const keys = Object.keys(store.sets).filter(k=>k!==n);
+    if(keys.length===0) return alert('Cannot delete the last set.');
+    delete store.sets[n]; store.current = keys[0]; optionsFromStore(); renderGrids(); persist();
+  });
+
+  document.getElementById('exportSet').addEventListener('click', ()=>{
+    const blob = new Blob([JSON.stringify(currentSet(), null, 2)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = store.current.replace(/\s+/g,'_')+'.json'; a.click();
+  });
+
+  document.getElementById('importSet').addEventListener('click', async ()=>{
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json';
+    inp.onchange = async ()=>{
+      const file = inp.files[0]; if(!file) return;
+      try{ const txt = await file.text(); const obj = JSON.parse(txt);
+        const name = prompt('Name for imported set:', file.name.replace(/\.json$/,''));
+        if(!name) return; if(store.sets[name]) return alert('A set with that name already exists.');
+        if(!obj.ciSlides || !obj.dimSlides) return alert('Invalid set file (needs ciSlides and dimSlides).');
+        store.sets[name] = obj; store.current = name; optionsFromStore(); renderGrids(); persist();
+      }catch(e){ alert('Import failed: '+e.message); }
+    };
+    inp.click();
+  });
+
+  // Editor modal
+  const modal = document.getElementById('editor');
+  const kidTitle = document.getElementById('kidTitle');
+  const kidText = document.getElementById('kidText');
+  const sciTitle = document.getElementById('sciTitle');
+  const sciText = document.getElementById('sciText');
+  const exampleTxt = document.getElementById('exampleTxt');
+  const editHeading = document.getElementById('editHeading');
+  let editCtx = null; // {suit:'ci'|'dim', index}
+
+  function editCard(suit, index){
+    const set = currentSet();
+    const sl = suit==='ci' ? set.ciSlides[index] : set.dimSlides[index];
+    editCtx = {suit,index};
+    editHeading.textContent = `Edit ${suit==='ci'?'CI':'Dimension'} Card #${index+1}`;
+    kidTitle.value = sl.kidTitle || '';
+    kidText.value = sl.kidText || '';
+    sciTitle.value = sl.sciTitle || '';
+    sciText.value = sl.sciText || '';
+    exampleTxt.value = sl.example || '';
+    modal.classList.add('open');
+  }
+  document.getElementById('cancelEdit').addEventListener('click', ()=> modal.classList.remove('open'));
+  document.getElementById('saveCard').addEventListener('click', ()=>{
+    if(!editCtx) return;
+    const set = currentSet();
+    const target = editCtx.suit==='ci' ? set.ciSlides[editCtx.index] : set.dimSlides[editCtx.index];
+    Object.assign(target, {kidTitle:kidTitle.value.trim(), kidText:kidText.value.trim(), sciTitle:sciTitle.value.trim(), sciText:sciText.value.trim(), example:exampleTxt.value.trim()});
+    modal.classList.remove('open');
+    renderGrids();
+    persist();
+  });
+
+  // Open/Close deck
+  document.getElementById('learnBtn').addEventListener('click', ()=>{ deck.classList.add('open'); optionsFromStore(); renderGrids(); });
+  document.getElementById('closeDeck').addEventListener('click', ()=> deck.classList.remove('open'));
+
+  // Hash-driven open + configuration
+  function parseHash(){
+    const h = location.hash || '';
+    const parts = h.replace(/^#/, '').split('&').filter(Boolean);
+    const params = {};
+    for(const part of parts){
+      if(!part.includes('=')) continue;
+      const [kRaw, vRaw] = part.split('=');
+      let k=kRaw, v=vRaw;
+      try{ k = decodeURIComponent(kRaw); v = decodeURIComponent(vRaw); }catch{}
+      params[k]=v;
+    }
+    return params;
+  }
+  function applyFromHash(){
+    const p = parseHash();
+    // Mode from hash or fallback to ci-00 storage
+    if(p.mode && (p.mode==='kid' || p.mode==='sci')) setMode(p.mode); else {
+      try{ const m = localStorage.getItem(LABEL_STORE_KEY+"_mode"); if(m==='kid'||m==='sci') setMode(m); }catch{}
+    }
+    // Optional: #d= flat label payload to influence set selection
+    if(p.d){
+      try{
+        const flat = JSON.parse(b64d(p.d));
+        const place = (flat.place||'').toLowerCase();
+        if(place){
+          if(place.includes('school') && store.sets['School']) store.current='School';
+          else if(place.includes('clinic') && store.sets['Clinic']) store.current='Clinic';
+          else if(place.includes('toy') && store.sets['Toy Camera']) store.current='Toy Camera';
+          optionsFromStore();
+        }
+      }catch{}
+    }
+    if(p.set && store.sets[p.set]){ store.current = p.set; optionsFromStore(); }
+    if(p.open==='1' || p.open==='true'){ deck.classList.add('open'); }
+  }
+
+  // initial
+  applyFromHash();
+  renderGrids();
+
+  // Open compact label (ci-00) relying on shared storage for continuity
+  document.getElementById('openLabel').addEventListener('click', ()=>{
+    const dest = location.href.replace(/ci-02\.html.*$/, 'ci-00.html');
+    window.location.href = dest;
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Privacy Framework Worksheet — Suited 14‑Dimension Card Deck</title>
+<style>
+  :root{
+    --ink:#0b0c0d; --paper:#fff; --edge:#0b0c0d; --muted:#5b6168;
+    --radius:18px; --gap:14px; --shadow:0 10px 30px rgba(0,0,0,.14), 0 2px 10px rgba(0,0,0,.08);
+    /* CI suits */
+    --s-actors:#111111;     /* ♠ */
+    --s-attributes:#b00020; /* ♥ */
+    --s-principles:#1a73e8; /* ♦ (blue for contrast)*/
+    --s-context:#0b8f5c;    /* ♣ */
+    --s-norms:#f59e0b;      /* ★ */
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0; background:var(--paper); color:var(--ink); font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; min-height:100dvh;
+        padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(10px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+  .wrap{max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:var(--gap); min-height:100svh}
+
+  header{position:sticky; top:0; background:#fff; z-index:5; border-bottom:3px solid #000}
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; flex-wrap:wrap}
+  h1{font-size:clamp(18px,4.5vw,28px); margin:0; font-weight:900}
+  .controls{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .btn{appearance:none; border:3px solid #000; background:#fff; color:#000; padding:8px 12px; border-radius:999px; font-weight:900; cursor:pointer}
+  .btn.primary{background:#000; color:#fff}
+  .btn[aria-pressed="true"]{background:#000; color:#fff}
+
+  /* Suit filter bar */
+  .suits{display:flex; gap:8px; padding:8px 12px; overflow:auto; -webkit-overflow-scrolling:touch; scroll-padding-inline:12px}
+  .suit{appearance:none; border:3px solid #000; background:#fff; color:#000; padding:8px 12px; border-radius:999px; font-weight:900; cursor:pointer; white-space:nowrap}
+  .suit[aria-pressed="true"]{background:#000; color:#fff}
+
+  /* progress */
+  .progress{display:flex; align-items:center; gap:8px; padding:0 12px 10px}
+  .barwrap{flex:1; height:12px; background:#f1f3f5; border:3px solid #000}
+  .bar{height:100%; background:#000; width:0}
+  .meter{font-weight:900}
+
+  /* Deck fills remaining space under sticky header via flex */
+  .deck{position:relative; flex:1 1 auto; min-height:360px; overflow:hidden; --footH:calc(64px + env(safe-area-inset-bottom))}
+  .track{position:absolute; left:0; right:0; top:0; bottom:var(--footH); display:flex; align-items:stretch; touch-action:pan-y; will-change:transform}
+  .card{min-width:100%; height:100%; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:16px; padding-bottom:calc(16px + var(--footH)); display:grid; grid-template-rows:auto auto 1fr auto; gap:10px; background:#fff; border:5px solid #000; border-radius:24px; box-shadow:var(--shadow); transform-origin:50% 100%}
+  .badge{display:inline-grid; grid-auto-flow:column; gap:8px; align-items:center; font-weight:900}
+  .chip{border:3px solid #000; border-radius:999px; padding:4px 8px; display:inline-flex; align-items:center; gap:6px}
+  .helper{font-size:13px; color:#333}
+  .ex{font-size:12px; color:#555; background:#f6f7f8; border:2px dashed #000; border-radius:10px; padding:8px}
+  .field{display:grid; gap:8px}
+  .card input,.card textarea{width:100%; border:3px solid #000; border-radius:14px; padding:12px; font:inherit; font-weight:800}
+  .card textarea{min-height:110px; resize:vertical}
+  .foot{position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:#fff; border-top:3px solid #000}
+  .dots{display:flex; gap:6px}
+  .dot{width:10px; height:10px; border:2px solid #000; border-radius:50%}
+  .dot.on{background:#000}
+  .confetti{position:fixed; inset:0; pointer-events:none; display:none}
+  .confetti span{position:absolute; font-size:18px; animation:fall 1.6s linear forwards}
+  @keyframes fall{0%{transform:translateY(-10vh) rotate(0)}100%{transform:translateY(100vh) rotate(540deg); opacity:0}}
+
+  /* Desktop extras (progressive enhancement—kept minimal here) */
+  .json{display:none}
+  @media (min-width: 980px){ .json{display:block; border:6px solid #000; background:#111; color:#e7ecf3; padding:12px; white-space:pre; overflow:auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border-radius:12px} }
+
+  /* A11y */
+  @media (prefers-reduced-motion: reduce){ .track{transition:none !important} .confetti span{animation:none} }
+
+  /* Mobile tweaks */
+  @media (max-width: 520px){
+    .controls{width:100%; justify-content:flex-start}
+    .btn{padding:7px 10px}
+    .deck{--footH:calc(70px + env(safe-area-inset-bottom))}
+    .card textarea{min-height:96px}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="topbar">
+        <h1>CI — 14‑Dimension Card Deck</h1>
+        <div class="controls">
+          <button id="shuffleBtn" class="btn" aria-pressed="false" title="Shuffle / Flashcard mode">Shuffle</button>
+          <button id="exportBtn" class="btn">Export</button>
+          <button id="importBtn" class="btn">Import</button>
+          <button id="clearBtn" class="btn">Clear</button>
+          <button id="openLabelBtn" class="btn primary" title="Open compact label view">Open Label</button>
+        </div>
+      </div>
+      <nav class="suits" id="suitTabs" aria-label="Suit filters (CI anchors)"></nav>
+      <div class="progress">
+        <div class="barwrap"><div class="bar" id="pbar"></div></div>
+        <div class="meter">
+          <span id="meterPos">1</span>/<span id="meterTotal">14</span>
+          <span id="meterMode" class="chip">Ordered</span>
+          <span id="meterDone" class="chip" title="Cards completed">Done <b id="meterDoneCount">0</b>/14</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="deck" id="deck" aria-roledescription="carousel" aria-label="14D deck">
+      <div class="track" id="track"></div>
+      <div class="foot" aria-live="polite">
+        <div class="dots" id="dots" aria-hidden="true"></div>
+        <div>
+          <button class="btn" id="prevBtn" aria-label="Previous">◀︎</button>
+          <button class="btn primary" id="nextBtn" aria-label="Next">Next ▶︎</button>
+        </div>
+      </div>
+    </section>
+
+    <pre class="json" id="jsonBox" tabindex="0" role="region" aria-label="JSON output"></pre>
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+  </div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+
+  // ===== Model aligned to original 14 dimensions =====
+  // We compress "Object" into one card with two inputs to keep the total to 14.
+  const model = {
+    dimensions_of_theory: {
+      object: { who_gets_it:"", what_good:"" },            // 1 card (2 fields)
+      justification: { reason:"" },                         // 1
+      contrast_concept: { not_private:"" },                 // 1
+      exemplar: { example_violation:"" }                    // 1
+    },
+    dimensions_of_protection: {
+      target: { thing_protected:"" },                        // 1
+      subject: { person_or_group_protected:"" }              // 1
+    },
+    dimensions_of_harm: {
+      action: { violation_action:"" },                        // 1
+      offender: { who_did_it:"" },                            // 1
+      from_whom: { protection_against:"" }                    // 1
+    },
+    dimensions_of_provision: {
+      mechanism: { how_privacy_is_kept:"" },                 // 1
+      provider: { who_provides_privacy:"" }                  // 1
+    },
+    dimensions_of_scope: {
+      social_boundaries: { place:"" },                        // 1
+      temporal_scale: { time:"" },                            // 1
+      quantitative_scope: { coverage:"" }                     // 1
+    }
+  };
+
+  // ===== Suits (CI anchors for filtering/visuals) =====
+  const SUITS=[
+    {key:'all', title:'All', icon:'⎯', color:'#000'},
+    {key:'actors', title:'Actors', icon:'♠', color:'var(--s-actors)'},             // sender/recipient/subject/harm actors
+    {key:'attributes', title:'Attributes', icon:'♥', color:'var(--s-attributes)'}, // thing protected / what good / contrast
+    {key:'principles', title:'Principles', icon:'♦', color:'var(--s-principles)'}, // rules/why + provision
+    {key:'context', title:'Context', icon:'♣', color:'var(--s-context)'},          // scope (place/time/coverage)
+    {key:'norms', title:'Norms', icon:'★', color:'var(--s-norms)'}                 // harms + exemplar
+  ];
+
+  // ===== 14 Cards Definition =====
+  // Each card maps to a path within model, includes helper + example + suit tagging
+  const CARDS = [
+    // THEORY (4 cards)
+    {id:'theory.object', group:'Dimensions of Theory', suit:'actors', title:'Object — Who gets it & What good', helper:'Who benefits and what value is delivered?', ex:'e.g., Students benefit; the good is “safer care.”', inputs:[{path:['dimensions_of_theory','object','who_gets_it'], ph:'Who gets it? (beneficiary)'},{path:['dimensions_of_theory','object','what_good'], ph:'What good/value?'}]},
+    {id:'theory.justification', group:'Dimensions of Theory', suit:'principles', title:'Justification — Why is this flow appropriate?', helper:'State the reason or purpose for the flow.', ex:'e.g., Provide medical care per school policy.', inputs:[{path:['dimensions_of_theory','justification','reason'], ph:'Reason / purpose'}]},
+    {id:'theory.contrast', group:'Dimensions of Theory', suit:'attributes', title:'Contrast Concept — What is it NOT?', helper:'Provide a near‑miss concept that clarifies category boundaries.', ex:'e.g., Not a public social post.', inputs:[{path:['dimensions_of_theory','contrast_concept','not_private'], ph:'Not‑private contrast'}]},
+    {id:'theory.exemplar', group:'Dimensions of Theory', suit:'norms', title:'Exemplar — Example violation', helper:'Cite a concrete incident or plausible scenario.', ex:'e.g., Nurse emails student list to a vendor.', inputs:[{path:['dimensions_of_theory','exemplar','example_violation'], ph:'Example violation'}]},
+
+    // PROTECTION (2)
+    {id:'protection.target', group:'Dimensions of Protection', suit:'attributes', title:'Target — What thing is protected', helper:'Name the information artifact or asset.', ex:'e.g., Temperature readings; addresses.', inputs:[{path:['dimensions_of_protection','target','thing_protected'], ph:'Thing protected'}]},
+    {id:'protection.subject', group:'Dimensions of Protection', suit:'actors', title:'Subject — Whose data is protected', helper:'Name the person/group the data is about.', ex:'e.g., 6th‑grade students in wellness program.', inputs:[{path:['dimensions_of_protection','subject','person_or_group_protected'], ph:'Person or group protected'}]},
+
+    // HARM (3)
+    {id:'harm.action', group:'Dimensions of Harm', suit:'norms', title:'Action — What violates', helper:'The act that would break the norm.', ex:'e.g., Retain data beyond stated limit.', inputs:[{path:['dimensions_of_harm','action','violation_action'], ph:'Violation action'}]},
+    {id:'harm.offender', group:'Dimensions of Harm', suit:'actors', title:'Offender — Who could violate', helper:'Actor likely to carry out the violating action.', ex:'e.g., Third‑party vendor.', inputs:[{path:['dimensions_of_harm','offender','who_did_it'], ph:'Who did it?'}]},
+    {id:'harm.from_whom', group:'Dimensions of Harm', suit:'actors', title:'From Whom — Protection against whom', helper:'Counterparty you are defending against.', ex:'e.g., Data broker; unauthorized recipient.', inputs:[{path:['dimensions_of_harm','from_whom','protection_against'], ph:'Protection against'}]},
+
+    // PROVISION (2)
+    {id:'provision.mechanism', group:'Dimensions of Provision', suit:'principles', title:'Mechanism — How kept safe', helper:'Security/retention/role controls or procedures.', ex:'e.g., E2EE; RBAC; 30‑day deletion.', inputs:[{path:['dimensions_of_provision','mechanism','how_privacy_is_kept'], ph:'How privacy is kept'}]},
+    {id:'provision.provider', group:'Dimensions of Provision', suit:'principles', title:'Provider — Who keeps it safe', helper:'The org/role accountable for safeguards.', ex:'e.g., Clinic IT; vendor DPO; regulator.', inputs:[{path:['dimensions_of_provision','provider','who_provides_privacy'], ph:'Who provides privacy'}]},
+
+    // SCOPE (3)
+    {id:'scope.place', group:'Dimensions of Scope', suit:'context', title:'Social Boundaries — Where', helper:'Physical/virtual place of the flow.', ex:'e.g., School clinic app; hospital portal.', inputs:[{path:['dimensions_of_scope','social_boundaries','place'], ph:'Place'}]},
+    {id:'scope.time', group:'Dimensions of Scope', suit:'context', title:'Temporal Scale — How long', helper:'Retention period or time bound.', ex:'e.g., During illness + 30 days.', inputs:[{path:['dimensions_of_scope','temporal_scale','time'], ph:'Time'}]},
+    {id:'scope.coverage', group:'Dimensions of Scope', suit:'context', title:'Quantitative Scope — Who is included', helper:'Population coverage / cohort.', ex:'e.g., All 6th‑grade students.', inputs:[{path:['dimensions_of_scope','quantitative_scope','coverage'], ph:'Coverage'}]}
+  ];
+
+  // ===== State =====
+  let order = CARDS.map((c,i)=>i);   // indexes of CARDS
+  let suit = 'all';
+  let idx = 0; // position within current view list
+  const LS_KEY='ci_14d_suited_deck_v1';
+
+  // ===== DOM refs =====
+  const suitTabs=$('suitTabs'), track=$('track'), dots=$('dots'), prevBtn=$('prevBtn'), nextBtn=$('nextBtn');
+  const shuffleBtn=$('shuffleBtn'), exportBtn=$('exportBtn'), importBtn=$('importBtn'), clearBtn=$('clearBtn');
+  const pbar=$('pbar'), meterMode=$('meterMode');
+  const meterPos=$('meterPos'), meterTotal=$('meterTotal'), meterDoneCount=$('meterDoneCount');
+  const confetti=$('confetti'), jsonBox=$('jsonBox');
+
+  // Base64 helpers (UTF-8 safe)
+  const enc = new TextEncoder(); const dec = new TextDecoder();
+  const b64e = str => btoa(String.fromCharCode(...enc.encode(str)));
+  const b64d = b64 => dec.decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+
+  // Canonical label storage key from ci-00
+  const LABEL_STORE_KEY = 'priv_nutri_exec_v1';
+
+  // ===== Persistence =====
+  function save(){ localStorage.setItem(LS_KEY, JSON.stringify({model})); }
+  function load(){ try{ const t=localStorage.getItem(LS_KEY); if(t){ const d=JSON.parse(t); if(d?.model) deepAssign(model,d.model); } }catch{} }
+  function deepAssign(target, src){ if(!src) return; for(const k in src){ if(src[k] && typeof src[k]==='object' && !Array.isArray(src[k])){ if(!target[k]) target[k]={}; deepAssign(target[k], src[k]); } else { target[k]=src[k]; } } }
+
+  // ===== Rendering =====
+  function suitList(){ return suit==='all' ? order : order.filter(i=> CARDS[i].suit===suit); }
+
+  function renderSuitTabs(){ suitTabs.replaceChildren(); SUITS.forEach(s=>{ const b=document.createElement('button'); b.className='suit'; b.setAttribute('aria-pressed', String(suit===s.key)); b.style.boxShadow = suit===s.key? `0 0 0 3px ${getComputedStyle(document.documentElement).getPropertyValue(s.color?.replace('var','').replace(/[()]/g,''))||'#000'}` : 'none'; b.innerHTML=`<span style="margin-right:6px">${s.icon}</span>${s.title}`; b.onclick=()=>{ suit=s.key; idx=0; buildDeck(); announce(`${s.title} cards`); }; suitTabs.appendChild(b); }); }
+
+  function buildDeck(){ track.replaceChildren(); dots.replaceChildren();
+    const list=suitList(); if(list.length===0){ const empty=document.createElement('div'); empty.className='card'; empty.innerHTML='<div class="badge"><span class="chip">No cards in this suit.</span></div>'; track.appendChild(empty); return; }
+    list.forEach((ci, i)=>{
+      const def=CARDS[ci]; const card=document.createElement('div'); card.className='card'; card.setAttribute('data-card', def.id);
+      // Header badge
+      const badge=document.createElement('div'); badge.className='badge';
+      const suitChip=document.createElement('span'); suitChip.className='chip'; suitChip.innerHTML=`<span aria-hidden="true">${suitIcon(def.suit)}</span> <strong>${def.title}</strong>`; suitChip.style.borderColor='#000'; badge.appendChild(suitChip);
+      const group=document.createElement('span'); group.className='chip'; group.textContent=def.group; badge.appendChild(group);
+      card.appendChild(badge);
+      // Helper
+      const helper=document.createElement('div'); helper.className='helper'; helper.textContent=def.helper; card.appendChild(helper);
+      // Field(s)
+      const field=document.createElement('div'); field.className='field';
+      def.inputs.forEach(inp=>{
+        const el = inp.ph.toLowerCase().includes('what good') || inp.ph.toLowerCase().includes('reason') || inp.ph.toLowerCase().includes('rules') || inp.ph.toLowerCase().includes('notes') ? document.createElement('textarea') : document.createElement('input');
+        el.placeholder = inp.ph; el.value = getPath(model, inp.path) || '';
+        el.addEventListener('input', ()=>{ setPath(model, inp.path, el.value); onChange(); });
+        field.appendChild(el);
+      });
+      card.appendChild(field);
+      // Example
+      const ex=document.createElement('div'); ex.className='ex'; ex.textContent = def.ex; card.appendChild(ex);
+      track.appendChild(card);
+      // dot
+      const dot=document.createElement('div'); dot.className='dot'+(i===0?' on':''); dots.appendChild(dot);
+    });
+    meterTotal.textContent = String(list.length);
+    go(0,true); updateProgress(); renderJSON(); themeHeader();
+  }
+
+  function suitIcon(s){ return ({actors:'♠', attributes:'♥', principles:'♦', context:'♣', norms:'★'})[s] || '⎯'; }
+  function getPath(obj, path){ return path.reduce((o,k)=> (o? o[k]: undefined), obj); }
+  function setPath(obj, path, val){ let o=obj; for(let i=0;i<path.length-1;i++){ const k=path[i]; if(!o[k]) o[k]={}; o=o[k]; } o[path[path.length-1]] = val; }
+
+  // Progress
+  function countFilled(){
+    let count=0; CARDS.forEach(def=>{ def.inputs.forEach(inp=>{ const v=(getPath(model, inp.path)||'').trim(); if(v.length>0) count++; }); });
+    // We measure at card level: card is complete if all its inputs are non-empty
+    let cardComplete=0; CARDS.forEach(def=>{ const ok = def.inputs.every(inp => (getPath(model, inp.path)||'').trim()); if(ok) cardComplete++; });
+    return {fields:count, cards:cardComplete};
+  }
+  function updateProgress(){ const {cards}=countFilled(); meterDoneCount.textContent = String(cards); const pct = Math.round(cards/14*100); pbar.style.width=pct+'%'; if(cards===14) burst(); }
+
+  // JSON
+  function renderJSON(){ jsonBox.textContent = JSON.stringify(model, null, 2); save(); }
+
+  // Map between deck model and label flat schema
+  function toLabelFlat(m){
+    const g = (p)=> p.reduce((o,k)=> (o? o[k]: undefined), m);
+    return {
+      who_gets_it: g(['dimensions_of_theory','object','who_gets_it'])||'',
+      what_good: g(['dimensions_of_theory','object','what_good'])||'',
+      why: g(['dimensions_of_theory','justification','reason'])||'',
+      not_private: g(['dimensions_of_theory','contrast_concept','not_private'])||'',
+      example_violation: g(['dimensions_of_theory','exemplar','example_violation'])||'',
+      thing_protected: g(['dimensions_of_protection','target','thing_protected'])||'',
+      subject: g(['dimensions_of_protection','subject','person_or_group_protected'])||'',
+      violation_action: g(['dimensions_of_harm','action','violation_action'])||'',
+      offender: g(['dimensions_of_harm','offender','who_did_it'])||'',
+      protection_against: g(['dimensions_of_harm','from_whom','protection_against'])||'',
+      how_kept: g(['dimensions_of_provision','mechanism','how_privacy_is_kept'])||'',
+      who_keeps: g(['dimensions_of_provision','provider','who_provides_privacy'])||'',
+      place: g(['dimensions_of_scope','social_boundaries','place'])||'',
+      time: g(['dimensions_of_scope','temporal_scale','time'])||'',
+      coverage: g(['dimensions_of_scope','quantitative_scope','coverage'])||'',
+      // default meters
+      score_reason: 60, score_mech: 70, score_share: 65
+    };
+  }
+  function fromLabelFlat(d){
+    return {
+      dimensions_of_theory:{
+        object:{ who_gets_it:d.who_gets_it||'', what_good:d.what_good||'' },
+        justification:{ reason:d.why||'' },
+        contrast_concept:{ not_private:d.not_private||'' },
+        exemplar:{ example_violation:d.example_violation||'' }
+      },
+      dimensions_of_protection:{
+        target:{ thing_protected:d.thing_protected||'' },
+        subject:{ person_or_group_protected:d.subject||'' }
+      },
+      dimensions_of_harm:{
+        action:{ violation_action:d.violation_action||'' },
+        offender:{ who_did_it:d.offender||'' },
+        from_whom:{ protection_against:d.protection_against||'' }
+      },
+      dimensions_of_provision:{
+        mechanism:{ how_privacy_is_kept:d.how_kept||'' },
+        provider:{ who_provides_privacy:d.who_keeps||'' }
+      },
+      dimensions_of_scope:{
+        social_boundaries:{ place:d.place||'' },
+        temporal_scale:{ time:d.time||'' },
+        quantitative_scope:{ coverage:d.coverage||'' }
+      }
+    };
+  }
+
+  function writeBackToLabel(){ try{ const flat=toLabelFlat(model); localStorage.setItem(LABEL_STORE_KEY, JSON.stringify(flat)); }catch{} }
+
+  // Shuffle / ordered
+  let shuffled=false;
+  function setShuffle(on){ shuffled = on; shuffleBtn.setAttribute('aria-pressed', String(on)); meterMode.textContent = on? 'Shuffle' : 'Ordered';
+    order = CARDS.map((c,i)=>i);
+    if(on){ // Fisher-Yates
+      for(let i=order.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+    }
+    idx=0; buildDeck();
+  }
+
+  // Header theming
+  function themeHeader(){ const currentSuit = (suit==='all'? 'all' : suit); const color = currentSuit==='all' ? '#000' : getComputedStyle(document.documentElement).getPropertyValue({actors:'--s-actors',attributes:'--s-attributes',principles:'--s-principles',context:'--s-context',norms:'--s-norms'}[currentSuit]); document.querySelector('header').style.boxShadow = `inset 0 -4px 0 0 ${color||'#000'}`; }
+
+  // Carousel motion
+  let startX=0, curX=0, dragging=false;
+  function listLen(){ return suitList().length; }
+  function updateDots(){ [...dots.children].forEach((d,i)=> d.classList.toggle('on', i===idx)); }
+  function go(i, instant){ const len=listLen(); idx=Math.max(0, Math.min(len-1, i)); track.style.transition= instant? 'none' : 'transform .35s cubic-bezier(.2,.8,.2,1)'; track.style.transform=`translateX(${-idx*100}%)`; updateDots(); meterPos.textContent = String(idx+1); meterTotal.textContent = String(listLen()); setTimeout(()=> track.style.transition='', 360); }
+  function step(delta){ const len=listLen(); const next=idx+delta; if(next<0){ prevSuit(); } else if(next>=len){ nextSuit(); } else { go(next); } }
+
+  function nextSuit(){ const keys=SUITS.map(s=>s.key); const i=keys.indexOf(suit); suit = keys[(i+1)%keys.length]; renderSuitTabs(); buildDeck(); }
+  function prevSuit(){ const keys=SUITS.map(s=>s.key); const i=keys.indexOf(suit); suit = keys[(i-1+keys.length)%keys.length]; renderSuitTabs(); buildDeck(); }
+
+  track.addEventListener('touchstart', e=>{ dragging=true; startX=e.touches[0].clientX; curX=startX; }, {passive:true});
+  track.addEventListener('touchmove', e=>{ if(!dragging) return; curX=e.touches[0].clientX; const dx=curX-startX; const pct=dx/window.innerWidth*100; track.style.transform=`translateX(${-idx*100 + pct}%)`; track.style.rotate=(pct/12)+'deg'; }, {passive:true});
+  track.addEventListener('touchend', ()=>{ dragging=false; const dx=curX-startX; if(Math.abs(dx)>50){ step(dx<0?1:-1); } else { go(idx); } track.style.rotate='0deg'; });
+  prevBtn.addEventListener('click', ()=> step(-1));
+  nextBtn.addEventListener('click', ()=> step(1));
+  document.addEventListener('keydown', e=>{ if(e.key==='ArrowLeft') step(-1); if(e.key==='ArrowRight') step(1); });
+
+  // Confetti
+  function burst(){ confetti.style.display='block'; confetti.replaceChildren(); const icons=['🎉','✨','💥','🎊','🟡','🔵','🟣']; for(let i=0;i<40;i++){ const s=document.createElement('span'); s.textContent=icons[i%icons.length]; s.style.left=Math.random()*100+'%'; s.style.animationDelay=(Math.random()*0.4)+'s'; confetti.appendChild(s);} setTimeout(()=>{confetti.style.display='none'; confetti.replaceChildren();}, 1800); }
+
+  // Central onChange used by inputs
+  function onChange(){ renderJSON(); updateProgress(); writeBackToLabel(); }
+
+  // Buttons
+  shuffleBtn.addEventListener('click', ()=> setShuffle(!shuffled));
+  exportBtn.addEventListener('click', ()=>{ const blob = new Blob([JSON.stringify(model,null,2)], {type:'application/json'}); const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='ci_14d.json'; a.click(); URL.revokeObjectURL(url); });
+  importBtn.addEventListener('click', ()=>{ const input=document.createElement('input'); input.type='file'; input.accept='application/json'; input.onchange= async ()=>{ const file=input.files[0]; if(!file) return; try{ const text=await file.text(); const data=JSON.parse(text); deepAssign(model, data); buildDeck(); renderJSON(); updateProgress(); }catch(e){ alert('Import error: '+e.message); } }; input.click(); });
+  clearBtn.addEventListener('click', ()=>{ if(confirm('Clear all fields?')){ // wipe values
+    CARDS.forEach(def=> def.inputs.forEach(inp=> setPath(model, inp.path, '')) ); buildDeck(); renderJSON(); updateProgress(); }
+  });
+
+  // Hash import (#m=... deck model OR #d=... flat label)
+  function loadFromHash(){
+    const mh = location.hash.match(/[#&]m=([^&]+)/);
+    const dh = location.hash.match(/[#&]d=([^&]+)/);
+    try{
+      if(mh){ const json = b64d(decodeURIComponent(mh[1])); const obj = JSON.parse(json); deepAssign(model, obj); return true; }
+      if(dh){ const json = b64d(decodeURIComponent(dh[1])); const flat = JSON.parse(json); const obj = fromLabelFlat(flat); deepAssign(model, obj); return true; }
+    }catch(e){ console.warn('Hash import error', e); }
+    return false;
+  }
+
+  // Load from ci-00 localStorage if no hash
+  function loadFromLabelStorage(){
+    try{ const raw = localStorage.getItem(LABEL_STORE_KEY); if(!raw) return false; const flat=JSON.parse(raw); const obj=fromLabelFlat(flat); deepAssign(model, obj); return true; }catch{ return false; }
+  }
+
+  // Map to flat label schema for ci-00.html
+  function toLabelFlat(m){
+    const g = (p)=> p.reduce((o,k)=> (o? o[k]: undefined), m);
+    return {
+      who_gets_it: g(['dimensions_of_theory','object','who_gets_it'])||'',
+      what_good: g(['dimensions_of_theory','object','what_good'])||'',
+      why: g(['dimensions_of_theory','justification','reason'])||'',
+      not_private: g(['dimensions_of_theory','contrast_concept','not_private'])||'',
+      example_violation: g(['dimensions_of_theory','exemplar','example_violation'])||'',
+      thing_protected: g(['dimensions_of_protection','target','thing_protected'])||'',
+      subject: g(['dimensions_of_protection','subject','person_or_group_protected'])||'',
+      violation_action: g(['dimensions_of_harm','action','violation_action'])||'',
+      offender: g(['dimensions_of_harm','offender','who_did_it'])||'',
+      protection_against: g(['dimensions_of_harm','from_whom','protection_against'])||'',
+      how_kept: g(['dimensions_of_provision','mechanism','how_privacy_is_kept'])||'',
+      who_keeps: g(['dimensions_of_provision','provider','who_provides_privacy'])||'',
+      place: g(['dimensions_of_scope','social_boundaries','place'])||'',
+      time: g(['dimensions_of_scope','temporal_scale','time'])||'',
+      coverage: g(['dimensions_of_scope','quantitative_scope','coverage'])||'',
+      // default meter scores if coming from deck
+      score_reason: 60, score_mech: 70, score_share: 65
+    };
+  }
+
+  // Open compact label view with current model
+  $('openLabelBtn').addEventListener('click', ()=>{
+    try{
+      const flat = toLabelFlat(model);
+      const hash = '#d=' + encodeURIComponent(b64e(JSON.stringify(flat)));
+      const dest = (location.origin + location.pathname.replace(/ci-01\.html$/,'ci-00.html')) + hash;
+      window.location.href = dest;
+    }catch(e){ alert('Could not open label: '+ e.message); }
+  });
+
+  // A11y announcer
+  const announcer=document.createElement('div'); announcer.setAttribute('aria-live','polite'); announcer.style.position='absolute'; announcer.style.left='-9999px'; document.body.appendChild(announcer);
+  function announce(t){ announcer.textContent=t; }
+
+  // Init
+  (function init(){ load(); const hadHash=loadFromHash(); if(!hadHash){ loadFromLabelStorage(); } renderSuitTabs(); buildDeck(); setShuffle(false); })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Privacy Nutrition Label — CI × 14D (Executive Edition)</title>
+<style>
+  :root{
+    /* Type scale tuned for iPhone legibility */
+    --step--1: clamp(10px, 2.2vw, 12px);
+    --step-0: clamp(12px, 2.8vw, 14px);
+    --step-1: clamp(14px, 3.4vw, 16px);
+    --step-2: clamp(16px, 4.2vw, 20px);
+    --step-3: clamp(18px, 5.2vw, 24px);
+    --step-4: clamp(22px, 6.4vw, 28px);
+    --step-5: clamp(26px, 7.8vw, 36px);
+
+    /* Palette */
+    --ink:#0b0c0d; --paper:#ffffff; --muted:#4b5158; --accent:#0a58ff; --edge:#0b0c0d;
+    --bg-grad-1:#f6f8fc; --bg-grad-2:#e9eef7;
+
+    --w-strong:3px; --w-mid:2px; --w-light:1.5px;
+    --radius:16px; --shadow:0 2px 0 var(--edge);
+    --max-card-w: 394px; /* iPhone 15 Pro logical width ~393px */
+
+    --col-k: 44%; --col-v: 56%;
+  }
+  /* Wide layout overrides when html/body has class .wide */
+  .wide{ --max-card-w: 9999px; --col-k: 34%; --col-v: 66%; }
+  *{box-sizing:border-box}
+  html, body{height:100%}
+  body{
+    margin:0; color:var(--ink); background:linear-gradient(var(--bg-grad-1), var(--bg-grad-2));
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji";
+    /* REMOVED: display:grid; place-items:center; */
+    padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+  }
+  body.embed{ padding:0 }
+  .skip{position:absolute; left:-9999px; top:auto; width:1px; height:1px; overflow:hidden}
+  .skip:focus{position:fixed; left:8px; top:8px; z-index:5; background:var(--paper); border:2px solid var(--accent); padding:8px 10px; border-radius:10px}
+
+  .phone-fit{ width:min(100%, var(--max-card-w)); margin:12px auto }
+  .wide .phone-fit{ width:100%; margin:12px }
+  .embed .phone-fit{ width:100%; margin:0 }
+  .label{background:var(--paper); border:var(--w-strong) solid var(--edge); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden}
+
+  /* Header */
+  .hdr{padding:12px; border-bottom:var(--w-strong) solid var(--edge); display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .title-wrap{min-width:0}
+  .title{font-weight:900; font-size:var(--step-4); line-height:1}
+  .tag{font-size:var(--step--1); color:var(--muted); margin-top:2px}
+  .chip{min-height:44px; min-width:44px; border:var(--w-light) solid var(--edge); padding:6px 12px; border-radius:999px; font-size:var(--step-0); background:#f7f8fb}
+  .chip[aria-pressed="true"]{background:#dde6ff; outline:2px solid var(--accent)}
+  .mode-toggle{display:flex; gap:8px; flex-wrap:wrap}
+
+  /* Sections */
+  .section{padding:10px 12px}
+  .thin{border-top:var(--w-light) solid var(--edge)}
+  .mid{border-top:var(--w-mid) solid var(--edge)}
+  .thick{border-top:var(--w-strong) solid var(--edge)}
+
+  /* Executive Summary */
+  .exec{border:var(--w-mid) solid var(--edge); border-radius:12px; padding:10px; background:#fff}
+  .exec-h{font-size:var(--step-2); font-weight:850; margin:0 0 4px}
+  .exec-txt{font-size:var(--step-1); line-height:1.35; margin:0}
+
+  /* Actions */
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap}
+  .btn{appearance:none; border:var(--w-light) solid var(--edge); background:#f7f8fb; padding:10px 12px; border-radius:10px; font-weight:700; font-size:var(--step-0); min-height:44px}
+  .btn:focus{outline:2px solid var(--accent); outline-offset:2px}
+  .btn.primary{background:#e7eeff; border-color:var(--accent)}
+
+  /* Horizontal strip for presets/saved examples */
+  .strip{display:flex; gap:8px; overflow:auto; padding:4px 0}
+  .pill{white-space:nowrap; border:var(--w-light) solid var(--edge); background:#f7f8fb; padding:8px 10px; border-radius:999px; font-size:var(--step-0)}
+  .pill strong{font-weight:800}
+  .pill .mini{font-size:var(--step--1); opacity:.8; margin-left:6px}
+  .pill .del{margin-left:8px; border:none; background:transparent; font-weight:900}
+
+  /* Grids */
+  .grid{display:grid; grid-template-columns: var(--col-k) var(--col-v); gap:6px 8px; align-items:start}
+  .k{font-weight:800; font-size:var(--step-1); white-space:nowrap}
+  .v{font-size:var(--step-1); text-align:left; line-height:1.25}
+  .hint{grid-column:1/-1; color:var(--muted); font-size:var(--step--1)}
+
+  /* CI top rows */
+  .ci-row{display:contents}
+  .ci-row .k, .ci-row .v{padding:6px 0}
+
+  /* Meters */
+  .meter{display:grid; grid-template-columns: var(--col-k) var(--col-v); gap:4px 8px; align-items:center}
+  .bar{height:14px; background:#dfe6ff; border:var(--w-light) solid var(--edge); border-radius:7px; position:relative}
+  .bar::before{content:""; position:absolute; inset:0; width:var(--pct,0%); background:linear-gradient(90deg, #0a58ff, #7aa4ff); border-right:var(--w-light) solid var(--edge); border-radius:7px}
+  .qual{font-size:var(--step--1); color:var(--muted)}
+
+  /* Detail rows: uniform spec sheet */
+  .spec{display:grid; grid-template-columns: var(--col-k) var(--col-v); gap:0 8px}
+  .row{display:contents}
+  .row .bullet{font-weight:800; padding:8px 0; border-top:var(--w-light) solid var(--edge); white-space:nowrap}
+  .row .v{padding:8px 0; border-top:var(--w-light) solid var(--edge)}
+
+  /* Compare */
+  .cmp-card{border:var(--w-mid) solid var(--edge); border-radius:12px; padding:8px; background:#fff}
+  .cmp-head{display:grid; grid-template-columns: 1fr auto 1fr; gap:8px; align-items:center}
+  .cmp-head select{width:100%; font:inherit; padding:10px; border:var(--w-light) solid var(--edge); border-radius:10px; background:#f7f8fb}
+  .cmp-grid{display:grid; grid-template-columns: 1fr 1fr; gap:6px 8px; align-items:start; margin-top:8px}
+  .cmp-grid .h{font-weight:800; font-size:var(--step-0); color:var(--muted)}
+  .cmp-grid .cell{font-size:var(--step-0)}
+  .cmp-meter{height:10px; background:#dfe6ff; border:var(--w-light) solid var(--edge); border-radius:6px; position:relative}
+  .cmp-meter::before{content:""; position:absolute; inset:0; width:var(--pct,0%); background:#0a58ff; border-right:var(--w-light) solid var(--edge); border-radius:6px}
+
+  /* CI statement */
+  .card{border:var(--w-mid) solid var(--edge); border-radius:12px; padding:8px; background:#fbfcff}
+  .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:var(--step--1)}
+
+  /* Footer */
+  .footer{padding:10px 12px; border-top:var(--w-strong) solid var(--edge); display:grid; gap:6px}
+
+  /* Editor dialog */
+  .editor-toggle{position:absolute; top:8px; right:8px; z-index:3}
+  .backdrop{display:none; position:fixed; inset:0; background:rgba(0,0,0,.35)}
+  .backdrop.open{display:block}
+  .editor{position:fixed; inset:auto 8px 8px 8px; max-width:min(650px, 96vw); margin:auto; background:var(--paper); border:var(--w-strong) solid var(--edge); border-radius:16px; box-shadow:0 10px 40px rgba(0,0,0,.35); display:none; padding:12px; overflow:auto; max-height:80vh}
+  .editor.open{display:block}
+  .editor h2{margin:4px 0 8px; font-size:var(--step-3)}
+  .editor label{display:grid; gap:4px; margin:8px 0; font-size:var(--step-0)}
+  .editor input,.editor textarea,.editor select{width:100%; font:inherit; padding:10px; border:var(--w-light) solid var(--edge); border-radius:10px; background:#f7f8fb}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+  /* Dark mode */
+  @media (prefers-color-scheme: dark){
+    :root{ --paper:#0b0c0f; --ink:#f5f7fb; --muted:#c2c7d0; --edge:#f5f7fb; --bg-grad-1:#101219; --bg-grad-2:#0b0c0f }
+    .card,.cmp-card{ background:#13141a }
+  }
+
+  /* Print sticker mode */
+  @media print{
+    body{ background:#fff; padding:0 }
+    .editor-toggle,.backdrop,.editor,.toolbar{ display:none !important }
+    .phone-fit{ width: 3.5in }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to label</a>
+<button class="btn editor-toggle" id="openEditor" aria-expanded="false" aria-controls="editor">✦ Edit</button>
+
+<main id="main" class="phone-fit label" role="region" aria-label="Privacy Nutrition Label">
+  <header class="hdr" role="heading" aria-level="1">
+    <div class="title-wrap">
+      <div class="title">Privacy Nutrition Label</div>
+      <div class="tag">CI × 14‑Dimensions • one‑glance, kid‑clear, PhD‑correct</div>
+    </div>
+    <div class="mode-toggle" role="toolbar" aria-label="Label mode">
+      <button class="chip" id="kidMode" aria-pressed="true" title="Kid‑friendly labels">Kid</button>
+      <button class="chip" id="sciMode" aria-pressed="false" title="Scientist labels">Sci</button>
+      <button class="chip" id="hcMode" aria-pressed="false" title="High contrast B/W">HC</button>
+    </div>
+  </header>
+
+  <!-- Examples quick logging -->
+  <section class="section thin" aria-label="Examples">
+    <div class="strip" id="presetStrip" aria-label="Quick presets (tap to load)"></div>
+    <div class="strip" id="savedStrip" aria-label="Saved examples (tap to load)"></div>
+    <div class="toolbar">
+      <button class="btn" id="saveExBtn" title="Save current as example">★ Save current</button>
+      <button class="btn" id="clearExBtn" title="Delete all saved examples">Clear saved</button>
+    </div>
+  </section>
+
+  <!-- A/B Compare -->
+  <section class="section thin" aria-label="Compare examples">
+    <div class="cmp-card">
+      <div class="cmp-head">
+        <select id="cmpA" aria-label="Choose Example A"></select>
+        <button class="btn" id="swapBtn" title="Swap A and B">⇄</button>
+        <select id="cmpB" aria-label="Choose Example B"></select>
+      </div>
+      <div class="cmp-grid" id="cmpGrid">
+        <!-- filled by JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- Executive summary on top -->
+  <section class="section thin" aria-label="Executive summary">
+    <article class="exec" id="simpleCard" aria-live="polite">
+      <h3 class="exec-h">Summary</h3>
+      <p id="simpleTxt" class="exec-txt">Fill the fields to generate a clear one‑glance summary.</p>
+    </article>
+  </section>
+
+  <!-- Actions -->
+  <section class="section thin" aria-label="Actions">
+    <div class="toolbar">
+      <button class="btn" id="copyBtn" title="Copy both statements">Copy</button>
+      <button class="btn" id="shareBtn" title="Create a shareable URL">Share URL</button>
+      <button class="btn" id="downloadBtn" title="Download JSON file">Download JSON</button>
+      <button class="btn" id="printBtn" title="Print sticker">Print</button>
+      <button class="btn" id="resetBtn" title="Reset to blank">Reset</button>
+      <button class="btn" id="openDeckBtn" title="Open detailed 14D deck">Deck</button>
+      <button class="btn" id="openLearnBtn" title="Open CI learn view">Learn</button>
+      <button class="btn primary" id="toggleControls" aria-pressed="false" title="Show/hide editor">Show Controls</button>
+    </div>
+  </section>
+
+  <!-- CI backbone summary -->
+  <section class="section thick" aria-label="CI Summary">
+    <div class="grid" id="ciSummary">
+      <div class="ci-row"><div class="k" data-kid="Where & When" data-sci="Context">Where & When</div><div class="v" id="ctxOut">—</div></div>
+      <div class="ci-row"><div class="k" data-kid="Who" data-sci="Actors">Who</div><div class="v" id="actOut">—</div></div>
+      <div class="ci-row"><div class="k" data-kid="What Info" data-sci="Attributes">What Info</div><div class="v" id="attrOut">—</div></div>
+      <div class="ci-row"><div class="k" data-kid="Rules" data-sci="Transmission">Rules</div><div class="v" id="tpOut">—</div></div>
+      <div class="ci-row"><div class="k" data-kid="Okay or Not?" data-sci="Norms & Violations">Okay or Not?</div><div class="v" id="nvOut">—</div></div>
+      <div class="hint">Tap ✦ Edit to fill or import your 14 fields. The label updates live.</div>
+    </div>
+  </section>
+
+  <!-- Meters -->
+  <section class="section mid" aria-label="Quality meters">
+    <div class="meter">
+      <div class="k">Keeps you safe</div>
+      <div class="v" id="safePct">—</div>
+      <div class="bar" id="safeBar" role="progressbar" aria-label="Mechanism + narrow sharing safety" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <div class="v qual" id="safeQual">—</div>
+
+      <div class="k">Shares narrowly</div>
+      <div class="v" id="sharePct">—</div>
+      <div class="bar" id="shareBar" role="progressbar" aria-label="How narrowly information is shared" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <div class="v qual" id="shareQual">—</div>
+
+      <div class="k">Clear reasons</div>
+      <div class="v" id="reasonPct">—</div>
+      <div class="bar" id="reasonBar" role="progressbar" aria-label="Strength of justification" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <div class="v qual" id="reasonQual">—</div>
+    </div>
+  </section>
+
+  <!-- Details (spec sheet) -->
+  <section class="section mid" aria-label="Details">
+    <div class="spec" id="detailRows">
+      <div class="row"><div class="bullet">Place</div><div id="placeOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Time</div><div id="timeOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Coverage</div><div id="covOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Who benefits</div><div id="benefitOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Whose data</div><div id="subjectOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Offender</div><div id="offenderOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Protected against</div><div id="protAgainstOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Thing protected</div><div id="thingOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Delivers</div><div id="goodOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Not this</div><div id="notPrivOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">How kept safe</div><div id="howOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Who keeps it safe</div><div id="whoKeepsOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Why allowed</div><div id="whyOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Violation act</div><div id="violateOut" class="v">—</div></div>
+      <div class="row"><div class="bullet">Example case</div><div id="exampleOut" class="v">—</div></div>
+    </div>
+  </section>
+
+  <!-- CI mapped paragraph -->
+  <section class="section thin" aria-label="CI statement">
+    <article class="card" id="ciCard">
+      <h3 style="margin:0 0 6px; font-size:var(--step-1)">CI‑mapped version</h3>
+      <p id="ciTxt" class="mono">—</p>
+    </article>
+  </section>
+
+  <footer class="footer" aria-label="Footnotes & info">
+    <small class="hint">Designed for phone back‑of‑device legibility. Works offline. No trackers.</small>
+  </footer>
+</main>
+
+<!-- Backdrop + EDITOR PANEL -->
+<div class="backdrop" id="backdrop" aria-hidden="true"></div>
+<div class="editor" id="editor" role="dialog" aria-modal="true" aria-label="Fill 14D fields" aria-describedby="editorDesc">
+  <h2>Fill the 14 Dimensions → auto‑label</h2>
+  <p id="editorDesc" class="hint">Enter details or load a preset; meters and statements update when you Apply.</p>
+  <div class="row2">
+    <label>Place
+      <input id="place" placeholder="e.g., school app, clinic" />
+    </label>
+    <label>Time
+      <input id="time" placeholder="e.g., 2025 school year" />
+    </label>
+  </div>
+  <div class="row2">
+    <label>Coverage (how widely)
+      <input id="coverage" placeholder="e.g., only this class; district; worldwide" />
+    </label>
+    <label>Who benefits
+      <input id="who_gets_it" placeholder="e.g., students, parents, researchers" />
+    </label>
+  </div>
+  <div class="row2">
+    <label>Whose data (subject)
+      <input id="subject" placeholder="e.g., 6th‑grade students" />
+    </label>
+    <label>Offender (who could violate)
+      <input id="offender" placeholder="e.g., third‑party advertiser" />
+    </label>
+  </div>
+  <div class="row2">
+    <label>Protection against (from whom)
+      <input id="protection_against" placeholder="e.g., data brokers" />
+    </label>
+    <label>Thing protected
+      <input id="thing_protected" placeholder="e.g., location; grades; health note" />
+    </label>
+  </div>
+  <div class="row2">
+    <label>What good does it deliver
+      <input id="what_good" placeholder="e.g., safer pickup; progress insights" />
+    </label>
+    <label>Not‑private concept (contrast)
+      <input id="not_private" placeholder="e.g., public leaderboard" />
+    </label>
+  </div>
+  <div class="row2">
+    <label>How kept safe (mechanism)
+      <input id="how_kept" placeholder="e.g., E2E encryption; on‑device" />
+    </label>
+    <label>Who keeps it safe (provider)
+      <input id="who_keeps" placeholder="e.g., school IT; vendor with DPA" />
+    </label>
+  </div>
+  <div class="row2">
+    <label>Why allowed (justification)
+      <input id="why" placeholder="e.g., attendance compliance; caregiver alerting" />
+    </label>
+    <label>Violation act
+      <input id="violation_action" placeholder="e.g., selling to ads; open S3 bucket" />
+    </label>
+  </div>
+  <label>Example violation
+    <input id="example_violation" placeholder="e.g., 2024 ExampleApp leaked GPS trails" />
+  </label>
+
+  <div class="row2">
+    <label>Justification strength (0–100)
+      <input id="score_reason" type="number" inputmode="numeric" min="0" max="100" value="60" />
+    </label>
+    <label>Mechanism strength (0–100)
+      <input id="score_mech" type="number" inputmode="numeric" min="0" max="100" value="70" />
+    </label>
+  </div>
+  <div class="row2">
+    <label>Sharing narrowness (0=wide, 100=narrow)
+      <input id="score_share" type="number" inputmode="numeric" min="0" max="100" value="65" />
+    </label>
+    <label>Preset
+      <select id="preset">
+        <option value="">— choose a sample —</option>
+        <option value="school">School pickup app</option>
+        <option value="clinic">Clinic check‑in kiosk</option>
+        <option value="toy">Smart toy camera</option>
+        <option value="bank">Banking app: fraud alerts</option>
+        <option value="ride">Ride‑share driver rating</option>
+        <option value="fitness">Fitness tracker: heart rate</option>
+        <option value="doorbell">Smart doorbell video</option>
+        <option value="lms">University LMS analytics</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="row2" style="margin-top:6px">
+    <input class="sr-only" id="fileInput" type="file" accept="application/json" />
+    <button class="btn" id="importBtn">Import JSON</button>
+    <button class="btn" id="exportBtn">Export JSON</button>
+  </div>
+  <label class="sr-only" for="jsonIO">JSON area</label>
+  <textarea id="jsonIO" rows="6" placeholder='{"place":"…","time":"…"}'></textarea>
+
+  <div class="row2" style="margin-top:8px">
+    <button class="btn primary" id="applyBtn">Apply</button>
+    <button class="btn" id="closeEditor">Close</button>
+  </div>
+</div>
+
+<button id="backToTop" class="btn" style="position:fixed;right:12px;bottom:12px;display:none;z-index:10">⇧ Top</button>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const $$ = sel => document.querySelectorAll(sel);
+
+  // State
+  let data = {
+    place:"", time:"", coverage:"", who_gets_it:"", subject:"", offender:"", protection_against:"",
+    thing_protected:"", what_good:"", not_private:"", how_kept:"", who_keeps:"", why:"", violation_action:"",
+    example_violation:"",
+    score_reason:60, score_mech:70, score_share:65
+  };
+
+  const BASE_KEY = "priv_nutri_exec_v1";
+  const EX_KEY = BASE_KEY + "_examples";
+
+  // Persistence helpers (namespaced by optional ns= in hash)
+  function getNs(){ const m=location.hash.match(/[#&]ns=([^&]+)/); return m? decodeURIComponent(m[1]) : ''; }
+  let STORAGE_KEY = BASE_KEY;
+  const ns = getNs();
+  if(ns){ STORAGE_KEY += "_ns_" + ns; }
+  function persist(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){} }
+  function restore(){ const saved = localStorage.getItem(STORAGE_KEY); if(saved){ try{ data = {...data, ...JSON.parse(saved)} }catch(e){} } }
+
+  // Examples persistence
+  function loadExamples(){ try{ return JSON.parse(localStorage.getItem(EX_KEY)||'[]'); }catch(e){ return []; } }
+  function saveExamples(arr){ localStorage.setItem(EX_KEY, JSON.stringify(arr)); }
+
+  // URL share: base64 encode/decode (UTF‑8 safe)
+  const enc = new TextEncoder(); const dec = new TextDecoder();
+  const b64e = str => btoa(String.fromCharCode(...enc.encode(str)));
+  const b64d = b64 => dec.decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+  function loadFromHash(){ const m = location.hash.match(/[#&]d=([^&]+)/); if(m){ try{ const json = b64d(decodeURIComponent(m[1])); const obj = JSON.parse(json); data = {...data, ...obj}; }catch(e){} } }
+
+  function hasFlag(name){ return new RegExp('(?:[#&])'+name+'=1(?:&|$)').test(location.hash); }
+
+  restore(); loadFromHash();
+  // Apply embed + wide when running inside an iframe, or when flags are present
+  const inEmbed = (window.self !== window.top);
+  if(inEmbed){ document.documentElement.classList.add('embed','wide'); document.body.classList.add('embed','wide'); }
+  if(hasFlag('wide')){ document.documentElement.classList.add('wide'); document.body.classList.add('wide'); }
+
+  // Elements
+  const editor = $('editor'); const backdrop = $('backdrop');
+  const openEditor = $('openEditor'); const closeEditor = $('closeEditor');
+  const applyBtn = $('applyBtn'); const toggleControls = $('toggleControls');
+  const fileInput = $('fileInput');
+
+  // Mode toggles
+  const kidMode = $('kidMode'); const sciMode = $('sciMode'); const hcMode = $('hcMode');
+  function setMode(mode){ const isKid = mode==='kid'; kidMode.setAttribute('aria-pressed', isKid); sciMode.setAttribute('aria-pressed', !isKid); $$('#ciSummary .k').forEach(el=>{ el.textContent = el.dataset[ isKid ? 'kid' : 'sci' ]; }); localStorage.setItem(STORAGE_KEY+"_mode", mode); }
+  function setHC(on){ hcMode.setAttribute('aria-pressed', !!on); document.body.style.filter = on ? 'grayscale(1) contrast(1.2)' : ''; localStorage.setItem(STORAGE_KEY+"_hc", on? '1':'0'); }
+  kidMode.addEventListener('click', ()=> setMode('kid')); sciMode.addEventListener('click', ()=> setMode('sci'));
+  hcMode.addEventListener('click', ()=> setHC(hcMode.getAttribute('aria-pressed')!== 'true'));
+  setMode(localStorage.getItem(STORAGE_KEY+"_mode")||'kid'); setHC(localStorage.getItem(STORAGE_KEY+"_hc")==='1');
+
+  // Editor open/close with focus lock
+  function getFocusable(){ return editor.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'); }
+  function showEditor(show){ editor.classList.toggle('open', !!show); backdrop.classList.toggle('open', !!show); openEditor.setAttribute('aria-expanded', !!show); toggleControls.setAttribute('aria-pressed', !!show); backdrop.setAttribute('aria-hidden', !show); if(show){ const f=getFocusable(); if(f.length) f[0].focus(); } else { openEditor.focus(); } }
+  openEditor.addEventListener('click', ()=> showEditor(!editor.classList.contains('open')));
+  toggleControls.addEventListener('click', ()=> showEditor(!editor.classList.contains('open')));
+  closeEditor.addEventListener('click', ()=> showEditor(false));
+  backdrop.addEventListener('click', ()=> showEditor(false));
+  window.addEventListener('keydown', (e)=>{ if(e.key==='Escape' && editor.classList.contains('open')) showEditor(false); if(e.key==='Tab' && editor.classList.contains('open')){ const f=Array.from(getFocusable()); if(f.length){ const i=f.indexOf(document.activeElement); const n=e.shiftKey ? (i<=0?f.length-1:i-1) : (i===f.length-1?0:i+1); f[n].focus(); e.preventDefault(); } }});
+
+  // Bind inputs
+  const fields = ['place','time','coverage','who_gets_it','subject','offender','protection_against','thing_protected','what_good','not_private','how_kept','who_keeps','why','violation_action','example_violation','score_reason','score_mech','score_share'];
+  function hydrateEditor(){ fields.forEach(k=>{ const el=$(k); if(el) el.value=data[k] ?? '' }); }
+  hydrateEditor();
+
+  // Apply
+  applyBtn.addEventListener('click', ()=>{ fields.forEach(k=>{ const el=$(k); if(!el) return; data[k] = (el.type==='number') ? (parseInt(el.value||'0',10)||0) : el.value.trim(); }); persist(); render(); });
+
+  // Presets (also power the quick preset strip)
+  const PRESETS = {
+    school:{place:'School pickup app', time:'2025 school year', coverage:'Only your school', who_gets_it:'Students & caregivers', subject:'K–8 students', offender:'Ad networks', protection_against:'Data brokers', thing_protected:'Location + attendance', what_good:'Safe pickup & fewer late notices', not_private:'Public social media post', how_kept:'On‑device + end‑to‑end encryption', who_keeps:'District IT (DPA vendor)', why:'Legal attendance tracking & caregiver alerts', violation_action:'Selling GPS paths', example_violation:'2024 ExampleApp leaked bus routes', score_reason:70, score_mech:80, score_share:75},
+    clinic:{place:'Clinic check‑in kiosk', time:'Visit day only', coverage:'This clinic only', who_gets_it:'Patients & clinicians', subject:'Patients', offender:'Unvetted vendor', protection_against:'Insurance advertisers', thing_protected:'Symptoms & visit time', what_good:'Faster triage & fewer errors', not_private:'Lobby poster', how_kept:'Encrypted at rest; role‑based access', who_keeps:'Clinic IT + HIPAA BAA vendor', why:'Care delivery & safety', violation_action:'Using data for marketing', example_violation:'2023 Vendor used symptom data for ads', score_reason:85, score_mech:75, score_share:80},
+    toy:{place:'Smart toy camera', time:'Always on (default)', coverage:'Worldwide cloud', who_gets_it:'Manufacturer', subject:'Children at home', offender:'Hackers', protection_against:'Unknown third parties', thing_protected:'Home video & audio', what_good:'Novelty features', not_private:'Public livestream', how_kept:'Weak password; cloud storage', who_keeps:'Vendor only', why:'Feature training data', violation_action:'Sharing clips with contractors', example_violation:'2022 CloudToy staff watched private videos', score_reason:20, score_mech:25, score_share:10},
+    bank:{place:'Banking app fraud alerts', time:'Transaction window', coverage:'Your bank only', who_gets_it:'Customer', subject:'Account holder', offender:'Fraud rings', protection_against:'Data brokers', thing_protected:'Transaction metadata + device ID', what_good:'Prevent fraud & lockouts', not_private:'Public transaction feed', how_kept:'Hardware‑backed crypto + TLS + anomaly detection', who_keeps:'Bank security team', why:'Fraud prevention & compliance', violation_action:'Selling device IDs', example_violation:'2021 Broker sold hashed device IDs', score_reason:90, score_mech:90, score_share:85},
+    ride:{place:'Ride‑share driver rating', time:'Post‑trip 30 days', coverage:'Platform‑wide (aggregated)', who_gets_it:'Drivers & riders', subject:'Riders', offender:'Malicious employee', protection_against:'Doxxing communities', thing_protected:'Trip route + rating + comments', what_good:'Safer matches, bias reduction', not_private:'Open forum posts', how_kept:'Aggregation + k‑anonymity + review', who_keeps:'Platform Trust & Safety', why:'Safety & quality', violation_action:'Publishing raw comments', example_violation:'2020 Leak of raw rider comments', score_reason:75, score_mech:70, score_share:60},
+    fitness:{place:'Fitness tracker', time:'While wearing device', coverage:'Vendor cloud + opted partners', who_gets_it:'User & researchers (opt‑in)', subject:'Adults 18+', offender:'Insider threat', protection_against:'Unauthorized partners', thing_protected:'Heart rate + step count + sleep', what_good:'Health insights & research', not_private:'Public leaderboard with HR', how_kept:'On‑device processing; consent‑gated export', who_keeps:'Vendor privacy team', why:'User insights; research opt‑in', violation_action:'Sharing HR with advertisers', example_violation:'2019 Ad partner inferred pregnancy', score_reason:70, score_mech:65, score_share:55},
+    doorbell:{place:'Smart doorbell', time:'Motion window (30s)', coverage:'Household + neighbors (opt‑in)', who_gets_it:'Homeowner & HOA (opt‑in)', subject:'Visitors & passersby', offender:'Law enforcement without warrant', protection_against:'Scrapers', thing_protected:'Video + audio clips + faces', what_good:'Deterrence & package security', not_private:'Public livestream street cam', how_kept:'Local storage; encryption; retention 7d', who_keeps:'Homeowner; vendor (if cloud)', why:'Property protection', violation_action:'Face search across neighborhoods', example_violation:'2022 Vendor gave footage without consent', score_reason:55, score_mech:60, score_share:50},
+    lms:{place:'University LMS analytics', time:'Active semester', coverage:'Course section only', who_gets_it:'Instructors & students', subject:'Enrolled students', offender:'Curious admin', protection_against:'Prospective employers', thing_protected:'Login cadence + assignment metadata', what_good:'Early alerts & support', not_private:'Campus‑wide public dataset', how_kept:'Aggregation + thresholds + access logs', who_keeps:'University IT & instructor', why:'Student success', violation_action:'Emailing raw logs to recruiters', example_violation:'2020 Dept sent LMS logs to internship fair', score_reason:70, score_mech:72, score_share:78}
+  };
+
+  $('preset').addEventListener('change', (e)=>{ const v=e.target.value; if(v && PRESETS[v]){ Object.assign(data, PRESETS[v]); hydrateEditor(); render(); persist(); } });
+
+  // Map to deck model (ci-01.html)
+  function toDeckModel(d){
+    return {
+      dimensions_of_theory:{
+        object:{ who_gets_it:d.who_gets_it||'', what_good:d.what_good||'' },
+        justification:{ reason:d.why||'' },
+        contrast_concept:{ not_private:d.not_private||'' },
+        exemplar:{ example_violation:d.example_violation||'' }
+      },
+      dimensions_of_protection:{
+        target:{ thing_protected:d.thing_protected||'' },
+        subject:{ person_or_group_protected:d.subject||'' }
+      },
+      dimensions_of_harm:{
+        action:{ violation_action:d.violation_action||'' },
+        offender:{ who_did_it:d.offender||'' },
+        from_whom:{ protection_against:d.protection_against||'' }
+      },
+      dimensions_of_provision:{
+        mechanism:{ how_privacy_is_kept:d.how_kept||'' },
+        provider:{ who_provides_privacy:d.who_keeps||'' }
+      },
+      dimensions_of_scope:{
+        social_boundaries:{ place:d.place||'' },
+        temporal_scale:{ time:d.time||'' },
+        quantitative_scope:{ coverage:d.coverage||'' }
+      }
+    };
+  }
+
+  // Open detailed deck view with current data
+  $('openDeckBtn').addEventListener('click', ()=>{
+    try{
+      const model = toDeckModel(data);
+      const hash = '#m=' + encodeURIComponent(b64e(JSON.stringify(model)));
+      const base = location.href.replace(/ci-00\.html.*$/,'ci-01.html');
+      window.location.href = (base.includes('ci-01.html')? base : (location.origin + location.pathname.replace(/ci-00\.html$/,'ci-01.html'))) + hash;
+    }catch(e){ alert('Could not open deck: '+ e.message); }
+  });
+
+  // Open learn view (ci-02.html) with mode/set
+  $('openLearnBtn').addEventListener('click', ()=>{
+    try{
+      const mode = kidMode.getAttribute('aria-pressed')==='true' ? 'kid' : 'sci';
+      // Map our preset place to a set name in ci-02, if possible
+      const place = (data.place||'').toLowerCase();
+      let set = '';
+      if(place.includes('school')) set = 'School';
+      else if(place.includes('clinic')) set = 'Clinic';
+      else if(place.includes('toy')) set = 'Toy Camera';
+      const params = `#open=1&mode=${encodeURIComponent(mode)}${set?`&set=${encodeURIComponent(set)}`:''}`;
+      const dest = (location.origin + location.pathname.replace(/ci-00\.html$/,'ci-02.html')) + params;
+      window.location.href = dest;
+    }catch(e){ alert('Could not open learn view: '+ e.message); }
+  });
+
+  // Build preset strip
+  function renderPresetStrip(){
+    const strip=$('presetStrip'); strip.innerHTML='';
+    Object.entries(PRESETS).forEach(([key,obj])=>{
+      const btn=document.createElement('button'); btn.className='pill'; btn.textContent=obj.place; btn.title='Load preset: '+obj.place; btn.addEventListener('click',()=>{ Object.assign(data, obj); hydrateEditor(); render(); persist(); }); strip.appendChild(btn);
+    });
+  }
+
+  // Saved examples strip + compare selects
+  function renderSaved(){
+    const saved=loadExamples();
+    const strip=$('savedStrip'); strip.innerHTML='';
+    saved.forEach((ex,idx)=>{
+      const wrap=document.createElement('div'); wrap.className='pill'; wrap.title='Tap to load example';
+      const strong=document.createElement('strong'); strong.textContent=ex.name||('Example '+(idx+1));
+      const mini=document.createElement('span'); mini.className='mini'; mini.textContent = new Date(ex.ts||Date.now()).toLocaleDateString();
+      const del=document.createElement('button'); del.className='del'; del.setAttribute('aria-label','Delete example'); del.textContent='×'; del.addEventListener('click',(ev)=>{ ev.stopPropagation(); const arr=loadExamples(); arr.splice(idx,1); saveExamples(arr); renderSaved(); renderCompareSelects(); renderCompare(); });
+      wrap.appendChild(strong); wrap.appendChild(mini); wrap.appendChild(del);
+      wrap.addEventListener('click',()=>{ data={...data, ...ex.data}; hydrateEditor(); render(); persist(); });
+      strip.appendChild(wrap);
+    });
+  }
+
+  $('saveExBtn').addEventListener('click',()=>{
+    const name=prompt('Name this example:', data.place||'Example'); if(!name) return;
+    const arr=loadExamples(); arr.push({name, ts:Date.now(), data:{...data}}); saveExamples(arr); renderSaved(); renderCompareSelects();
+  });
+  $('clearExBtn').addEventListener('click',()=>{ if(confirm('Delete all saved examples?')){ saveExamples([]); renderSaved(); renderCompareSelects(); renderCompare(); } });
+
+  // Compare UI
+  function renderCompareSelects(){
+    const arr=loadExamples();
+    const a=$('cmpA'), b=$('cmpB');
+    function fill(sel){ sel.innerHTML=''; const opt0=document.createElement('option'); opt0.value=''; opt0.textContent='— select —'; sel.appendChild(opt0); arr.forEach((ex,i)=>{ const o=document.createElement('option'); o.value=String(i); o.textContent=ex.name; sel.appendChild(o); }); }
+    fill(a); fill(b);
+  }
+
+  function computeMeters(d){
+    const clip=n=>Math.max(0,Math.min(100,Number(n)||0));
+    const safe=Math.round((clip(d.score_mech)*0.6)+(clip(d.score_share)*0.2)+(clip(d.score_reason)*0.2));
+    return {safe, share:clip(d.score_share), reason:clip(d.score_reason)};
+  }
+
+  function renderCompare(){
+    const arr=loadExamples(); const aIdx=Number($('cmpA').value); const bIdx=Number($('cmpB').value);
+    const A = Number.isInteger(aIdx) && arr[aIdx] ? arr[aIdx] : null;
+    const B = Number.isInteger(bIdx) && arr[bIdx] ? arr[bIdx] : null;
+    const grid=$('cmpGrid'); grid.innerHTML='';
+    const headerRow = [`Name`,`Name`];
+    const rows = [
+      {label:'Keeps you safe', fmt:(d)=> computeMeters(d).safe + '%'},
+      {label:'Shares narrowly', fmt:(d)=> computeMeters(d).share + '%'},
+      {label:'Clear reasons', fmt:(d)=> computeMeters(d).reason + '%'},
+      {label:'Context', fmt:(d)=> [d.place||'—', d.time||'—', d.coverage||'—'].join(' • ')},
+      {label:'Actors', fmt:(d)=> [d.who_gets_it||'—', d.subject||'—'].join(' ⇄ ')},
+      {label:'Attributes', fmt:(d)=> [d.thing_protected||'—', d.what_good||'—'].join(' • ')},
+      {label:'Rules', fmt:(d)=> [d.how_kept||'—', d.who_keeps||'—'].join(' • ')}
+    ];
+
+    function cell(text, cls='cell'){ const div=document.createElement('div'); div.className=cls; div.textContent=text; return div; }
+    function meterCell(val){ const wrap=document.createElement('div'); wrap.className='cmp-meter'; wrap.style.setProperty('--pct', val); return wrap; }
+
+    // Head row
+    grid.appendChild(cell(A?A.name:'—','h')); grid.appendChild(cell(B?B.name:'—','h'));
+
+    // Metric rows
+    if(A||B){
+      rows.forEach(r=>{
+        const aText = A? r.fmt(A.data) : '—';
+        const bText = B? r.fmt(B.data) : '—';
+        if(r.label.includes('Keeps') || r.label.includes('Shares') || r.label.includes('Clear')){
+          // numeric -> meter
+          const aVal = A? parseInt(aText,10) : 0; const bVal = B? parseInt(bText,10) : 0;
+          const aM = meterCell(aVal+'%'); const bM = meterCell(bVal+'%');
+          grid.appendChild(aM); grid.appendChild(bM);
+        } else {
+          grid.appendChild(cell(aText)); grid.appendChild(cell(bText));
+        }
+      });
+    }
+  }
+
+  $('swapBtn').addEventListener('click',()=>{ const a=$('cmpA'), b=$('cmpB'); const t=a.value; a.value=b.value; b.value=t; renderCompare(); });
+  $('cmpA').addEventListener('change', renderCompare);
+  $('cmpB').addEventListener('change', renderCompare);
+
+  // Actions toolbar
+  $('copyBtn').addEventListener('click', async ()=>{
+    const txt = `Summary
+
+${$('simpleTxt').textContent}
+
+CI‑Mapped
+
+${$('ciTxt').textContent}`;
+    try{ await navigator.clipboard.writeText(txt); alert('Copied!'); }catch(e){ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); alert('Copied.'); }
+  });
+  $('shareBtn').addEventListener('click', async ()=>{ const b64=encodeURIComponent(b64e(JSON.stringify(data))); const url=location.origin + location.pathname + '#d=' + b64; try{ await navigator.clipboard.writeText(url); alert('Shareable URL copied!'); }catch(e){ prompt('Copy this URL', url); } });
+  $('downloadBtn').addEventListener('click', ()=>{ const blob=new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='privacy-label.json'; a.click(); URL.revokeObjectURL(a.href); });
+  $('printBtn').addEventListener('click', ()=> window.print());
+  $('resetBtn').addEventListener('click', ()=>{ if(confirm('Clear all fields?')){ localStorage.removeItem(STORAGE_KEY); location.hash=''; location.reload(); } });
+
+  // Render helpers
+  const clip = n => Math.max(0, Math.min(100, Number(n)||0));
+  const pctStr = n => clip(n) + '%';
+  const bucket = n => n>=80? 'Strong' : n>=60? 'Good' : n>=40? 'Fair' : 'Weak';
+
+  function render(){
+    // CI rows
+    $('ctxOut').textContent = [data.place||'—', data.time||'—', data.coverage||'—'].join(' • ');
+    $('actOut').textContent = [data.who_gets_it||'—', data.subject||'—'].join(' ⇄ ');
+    $('attrOut').textContent = [data.thing_protected||'—', data.what_good||'—', data.not_private||'—'].join(' • ');
+    $('tpOut').textContent = [data.how_kept||'—', data.who_keeps||'—', data.why||'—'].join(' • ');
+    $('nvOut').textContent = [data.violation_action||'—', data.example_violation||'—'].join(' • ');
+
+    // Spec rows
+    const map={ placeOut:'place', timeOut:'time', covOut:'coverage', benefitOut:'who_gets_it', subjectOut:'subject', offenderOut:'offender', protAgainstOut:'protection_against', thingOut:'thing_protected', goodOut:'what_good', notPrivOut:'not_private', howOut:'how_kept', whoKeepsOut:'who_keeps', whyOut:'why', violateOut:'violation_action', exampleOut:'example_violation' };
+    Object.entries(map).forEach(([out,key])=> $(out).textContent = data[key]||'—');
+
+    // Meters
+    const safe = Math.round((clip(data.score_mech) * 0.6) + (clip(data.score_share) * 0.2) + (clip(data.score_reason) * 0.2));
+    const narrow = clip(data.score_share); const reason = clip(data.score_reason);
+    const setBar = (id, val, pctId, qualId) => { const el=$(id); el.style.setProperty('--pct', val+'%'); el.setAttribute('aria-valuenow', String(val)); $(pctId).textContent=pctStr(val); $(qualId).textContent=bucket(val); };
+    setBar('safeBar', safe, 'safePct', 'safeQual');
+    setBar('shareBar', narrow, 'sharePct', 'shareQual');
+    setBar('reasonBar', reason, 'reasonPct', 'reasonQual');
+
+    // Executive simple summary
+    const simple = [
+      `In ${data.place||'[place]'} during ${data.time||'[time]'} for ${data.coverage||'[coverage]'}, we handle ${data.thing_protected||'[thing]'} about ${data.subject||'[subject]'}.`,
+      `It helps ${data.who_gets_it||'[who gets it]'} by delivering ${data.what_good||'[good]'} and is kept safe with ${data.how_kept||'[how kept]'} by ${data.who_keeps||'[who keeps]'}.`,
+      `This is allowed because ${data.why||'[why]'}; not like ${data.not_private||'[not private]'}. Breaking the rules looks like ${data.violation_action||'[violation]'} (e.g., ${data.example_violation||'[example]'}).`
+    ].join(' ');
+    $('simpleTxt').textContent = simple;
+
+    // Notify parent (if embedded) of the preferred title for this tile
+    try{
+      const title = data.title || data.name || data.flow || data.place || 'Label';
+      window.parent && window.parent.postMessage({type:'labelTitle', ns, title}, '*');
+    }catch(e){}
+
+    // CI mapped paragraph
+    const ci = `In <${data.place||'[place]'}> for <${data.time||'[time]'}> with <${data.coverage||'[coverage]'}>, <sender> shares <${data.thing_protected||'[thing protected]'}> about <${data.subject||'[subject]'}> with <recipient> under <${data.how_kept||'[how kept]'}> provided by <${data.who_keeps||'[who keeps]'}> because <${data.why||'[why]'}>. This delivers <${data.what_good||'[what good]'}> to <${data.who_gets_it||'[who gets it]'}> and stands apart from <${data.not_private||'[not private]'}>. A breach occurs if <${data.offender||'[offender]'}> performs <${data.violation_action||'[violation action]'}>, as in <${data.example_violation||'[example violation]'}>, from which protection is aimed against <${data.protection_against||'[protection against]'}>.`;
+    $('ciTxt').textContent = ci;
+  }
+
+  // Init top UI
+  renderPresetStrip();
+  renderSaved();
+  renderCompareSelects();
+  renderCompare();
+
+  render();
+
+  // Compare reacts to changes in saved examples
+  window.addEventListener('storage', (e)=>{ if(e.key===EX_KEY){ renderSaved(); renderCompareSelects(); renderCompare(); } });
+
+  // Live region for SRs
+  const live=document.createElement('div'); live.setAttribute('aria-live','polite'); live.className='sr-only'; document.body.appendChild(live);
+
+  // Back to top button logic
+  (function(){
+    const b=document.getElementById('backToTop');
+    window.addEventListener('scroll', ()=>{ b.style.display = (scrollY>600)?'block':'none'; });
+    b.addEventListener('click', ()=> window.scrollTo({top:0, behavior:'smooth'}));
+  })();
+})();
+</script>
+</body>
+</html>

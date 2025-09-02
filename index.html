@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Privacy Nutrition Label — Unified</title>
+  <style>
+    :root{ --ink:#0b0c0d; --edge:#0b0c0d; }
+    *{box-sizing:border-box}
+    body{margin:0; font-family: ui-sans-serif, system-ui, -apple-system; color:var(--ink); background:#fff; min-height:100vh; display:grid; grid-template-rows:auto 1fr}
+    header{position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px env(safe-area-inset-right) 8px env(safe-area-inset-left); border-bottom:2px solid var(--edge); background:#fff}
+    .tabs{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+    .tab{appearance:none; border:2px solid var(--edge); background:#fff; padding:10px 12px; border-radius:10px; font-weight:900; font-size:0.96rem; min-height:42px}
+    .tab[aria-pressed="true"]{outline:2px solid var(--edge); background:#f2f2f2}
+    .spacer{flex:1}
+    .link{appearance:none; border:2px solid var(--edge); background:#fff; padding:10px 12px; border-radius:10px; font-weight:900; font-size:0.9rem; min-height:42px}
+    .icon{display:none}
+    #stage{position:relative;}
+    #stage, iframe{width:100%; height:100%;}
+    iframe{border:0; background:#fff}
+    @media (max-width:480px){
+      .tab .txt, .link .txt{display:none}
+      .tab .icon, .link .icon{display:inline; font-size:1.1rem}
+      .tab, .link{padding:8px 10px; min-width:44px}
+    }
+    /* About modal */
+    .backdrop{display:none; position:fixed; inset:0; background:rgba(0,0,0,.45)}
+    .backdrop.open{display:block}
+    .modal{position:fixed; inset:auto 10px 10px 10px; margin:auto; max-width:min(640px, 96vw); max-height:80vh; overflow:auto; background:#fff; border:2px solid var(--edge); border-radius:12px; padding:12px}
+    /* Multi-label wall */
+    #wall{display:none; padding:8px; gap:8px; height:100%}
+    .wall-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); grid-auto-rows:100%; gap:8px; align-content:start; height:100%}
+    .tile{border:2px solid var(--edge); border-radius:10px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%}
+    .tilebar{display:flex; align-items:center; justify-content:space-between; gap:6px; padding:6px; border-bottom:2px solid var(--edge)}
+    .tilebtn{appearance:none; border:2px solid var(--edge); background:#fff; padding:6px 8px; border-radius:8px; font-weight:800}
+    .tile iframe{flex:1 1 auto; width:100%; height:100%}
+    @media (min-width:1600px){ .wall-grid{grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));} }
+    
+    /* Split view (Label | Deck/Learn) */
+    #split{display:none; height:100%}
+    .split-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; height:100%; padding:8px}
+    .split-grid iframe{width:100%; height:100%; border:2px solid var(--edge); border-radius:10px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button id="viewLabel" class="tab" aria-pressed="true" title="Label view" aria-label="Label">
+        <span class="icon" aria-hidden="true">𓉗</span><span class="txt">LABEL</span>
+      </button>
+      <button id="viewDeck" class="tab" aria-pressed="false" title="Deck view" aria-label="Deck">
+        <span class="icon" aria-hidden="true">❐</span><span class="txt">DECK</span>
+      </button>
+      <button id="viewLearn" class="tab" aria-pressed="false" title="Learn view" aria-label="Learn">
+        <span class="icon" aria-hidden="true">⌹</span><span class="txt">LEARN</span>
+      </button>
+    </div>
+    <span class="spacer"></span>
+    <button id="multiToggle" class="link" aria-pressed="false" title="Toggle multi-label wall" aria-label="Toggle multi-label wall">
+      <span class="icon" aria-hidden="true">⿲</span><span class="txt">MULTI</span>
+    </button>
+    <button id="addTile" class="link" style="display:none" title="Add a label tile" aria-label="Add label">
+      <span class="icon" aria-hidden="true">𓉘</span><span class="txt">ADD LABEL</span>
+    </button>
+    <button id="splitToggle" class="link" aria-pressed="false" title="Toggle split view" aria-label="Toggle split view">
+      <span class="icon" aria-hidden="true">⿱</span><span class="txt">SPLIT</span>
+    </button>
+    <select id="splitRight" class="link" style="display:none" title="Right pane">
+      <option value="deck">Deck</option>
+      <option value="learn">Learn</option>
+    </select>
+    <button id="aboutBtn" class="link" title="About" aria-label="About">
+      <span class="icon" aria-hidden="true">𓈌</span><span class="txt">ABOUT</span>
+    </button>
+  </header>
+  <div id="stage">
+    <iframe id="frame" title="Unified CI Views" src=""></iframe>
+  </div>
+  <div id="wall">
+    <div class="wall-grid" id="wallGrid" aria-live="polite"></div>
+  </div>
+  <div id="split">
+    <div class="split-grid">
+      <iframe id="splitLeft" title="Label (left)"></iframe>
+      <iframe id="splitRightFrame" title="Right pane"></iframe>
+    </div>
+  </div>
+
+  <!-- About modal -->
+  <div id="aboutBackdrop" class="backdrop" aria-hidden="true"></div>
+  <div id="aboutModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" style="display:none">
+    <h2 id="aboutTitle" style="margin:0 0 6px; font-weight:900">About this Project</h2>
+    <p style="margin:6px 0 10px"><strong>Privacy Nutrition Label</strong> is a compact, mobile-first interface for working with
+      Contextual Integrity (CI). It brings together three complementary views that share one
+      canonical dataset and work fully offline.</p>
+    <ul style="margin:0 10px 10px 18px">
+      <li><strong>Label</strong> — quick, phone-friendly summary</li>
+      <li><strong>Deck</strong> — editable, suited 14 dimensions</li>
+      <li><strong>Learn</strong> — guided CI overview + dimension cards</li>
+    </ul>
+    <p style="margin:8px 0 10px"><strong>Impetus & foundation.</strong> This build is inspired by, and operationalizes ideas from:
+    </p>
+    <ol style="margin:0 0 10px 20px; padding:0 0 0 2px">
+      <li style="margin:4px 0"><em>Privacy is an essentially contested concept: a multi-dimensional analytic for mapping privacy</em> —
+        Deirdre K. Mulligan, Colin Koopman, Nick Doty.
+        <span style="display:block; font-size:0.92em; color:#333">A call to treat privacy as multi-dimensional; this UI turns that
+        analytic into a practical worksheet.</span>
+      </li>
+      <li style="margin:4px 0"><em>Contextual Integrity, Explained: A More Usable Privacy Definition</em> — Nathan Malkin.
+        <span style="display:block; font-size:0.92em; color:#333">A clear, applied introduction to CI; this project turns that clarity
+        into hands-on labeling and learning tools.</span>
+      </li>
+      <li style="margin:4px 0"><em>Towards Creating Infrastructures for Values and Ethics Work in the Production of Software Technologies</em> — Richmond Y. Wong (Submitted 15 Jul 2025).
+        <span style="display:block; font-size:0.92em; color:#333">This project grows out of Richmond Wong’s Project Studio context.
+        His paper foregrounds infrastructures that enable values/ethics work; this app aims to be such an enabling infrastructure,
+        with the two readings above as assigned foundations propelling the build.</span>
+      </li>
+    </ol>
+    <p style="margin:8px 0 12px">Together, these works motivate the app’s emphasis on clarity, editability, and portability across
+      contexts. The goal: make CI usable on a phone, in a meeting, or in the field.</p>
+
+    <h3 style="margin:14px 0 6px; font-size:1.05rem">Week 3 — What is a social value? Privacy as a case study</h3>
+    <p style="margin:6px 0 10px">This build aligns with the Week 3 Project Studio activities and readings:</p>
+    <ul style="margin:0 0 10px 20px; padding:0 0 0 2px">
+      <li style="margin:4px 0">Reading — Malkin, Nathan. “Contextual Integrity, Explained: A More Usable Privacy Definition.” IEEE Security & Privacy 21, no. 01 (2023): 58–65. <a href="https://doi.org/10.1109/MSEC.2022.3201585" target="_blank" rel="noopener noreferrer">doi:10.1109/MSEC.2022.3201585</a></li>
+      <li style="margin:4px 0">Reading — Mulligan, Deirdre K., Colin Koopman, and Nick Doty. “Privacy Is an Essentially Contested Concept: A Multi-Dimensional Analytic for Mapping Privacy.” Philosophical Transactions of the Royal Society A 374, no. 2083 (2016): 1–17. <a href="https://doi.org/10.1098/rsta.2016.0118" target="_blank" rel="noopener noreferrer">doi:10.1098/rsta.2016.0118</a></li>
+      <li style="margin:4px 0">Class activity — Privacy conceptualizations from recent news: <a href="https://docs.google.com/spreadsheets/d/11Ps8ILDHH-vojJGyIx7CcaoB5l1mBRHy3OQAgWkm0W4/edit?gid=1436331173#gid=1436331173" target="_blank" rel="noopener noreferrer">news spreadsheet</a></li>
+      <li style="margin:4px 0">Class activity — Privacy tool/checklist for UX researchers: <a href="https://www.humanrightscentered.design/s/Secure-UX-Checklist.pdf" target="_blank" rel="noopener noreferrer">Secure UX Checklist (PDF)</a></li>
+      <li style="margin:4px 0">Consider leverage points for privacy based on different conceptions</li>
+    </ul>
+    <p style="margin:6px 0 12px"><strong>Credits.</strong> Made by <em>Watson Hartsoe</em>. Demo support and collaboration credit to <em>GPT-5</em>.</p>
+    <button id="aboutClose" class="link" aria-label="Close about dialog">Close</button>
+  </div>
+
+  <script>
+  (function(){
+    const LABEL_KEY = 'priv_nutri_exec_v1';
+    const $ = id => document.getElementById(id);
+    const enc = new TextEncoder(); const dec = new TextDecoder();
+    const b64e = str => btoa(String.fromCharCode(...enc.encode(str)));
+
+    const frame = $('frame');
+    const viewLabelBtn = $('viewLabel');
+    const viewDeckBtn  = $('viewDeck');
+    const viewLearnBtn = $('viewLearn');
+    const multiToggle = $('multiToggle');
+    const addTileBtn = $('addTile');
+    const wall = $('wall');
+    const wallGrid = $('wallGrid');
+    const scaleWrap = null;
+    const scaleCtrl = null;
+    const splitToggle = $('splitToggle');
+    const splitSelect = $('splitRight');
+    const split = $('split');
+    const splitLeft = $('splitLeft');
+    const splitRightFrame = $('splitRightFrame');
+
+    function getLabel(){ try{ return JSON.parse(localStorage.getItem(LABEL_KEY)||'{}'); }catch{return {}} }
+
+    function setActive(view){
+      viewLabelBtn.setAttribute('aria-pressed', String(view==='label'));
+      viewDeckBtn.setAttribute('aria-pressed', String(view==='deck'));
+      viewLearnBtn.setAttribute('aria-pressed', String(view==='learn'));
+      location.hash = 'view='+view; // shallow routing
+    }
+
+    // Multi wall
+    let multi = false;
+    function setMulti(on){
+      multi = !!on;
+      multiToggle.setAttribute('aria-pressed', String(multi));
+      document.getElementById('stage').style.display = multi ? 'none' : 'block';
+      split.style.display = 'none';
+      splitToggle.setAttribute('aria-pressed','false');
+      wall.style.display = multi ? 'block' : 'none';
+      addTileBtn.style.display = multi ? 'inline-block' : 'none';
+      if(multi && wallGrid.children.length===0){ addTile(); addTile(); }
+    }
+    function makeTileLabel(){
+      const flat = getLabel();
+      try{ return Object.keys(flat).length ? ('#d='+encodeURIComponent(b64e(JSON.stringify(flat)))) : '' }catch{return ''}
+    }
+    function titleFor(flat){
+      try{
+        const f = flat||{};
+        return f.title || f.name || f.flow || f.place || 'Label';
+      }catch{return 'Label'}
+    }
+    function addTile(){
+      const wrap = document.createElement('div');
+      wrap.className = 'tile';
+      const bar = document.createElement('div'); bar.className = 'tilebar';
+      const title = document.createElement('div'); title.className='tiletitle'; title.style.fontWeight = '900'; title.style.whiteSpace='nowrap'; title.style.overflow='hidden'; title.style.textOverflow='ellipsis'; title.textContent = titleFor(getLabel());
+      const close = document.createElement('button'); close.className = 'tilebtn'; close.textContent = 'Close';
+      close.addEventListener('click', ()=>{ wrap.remove(); });
+      bar.append(title, close);
+      const ns = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+      wrap.dataset.ns = ns;
+      const f = document.createElement('iframe'); f.setAttribute('title','Label Tile');
+      { const h = makeTileLabel(); f.src = 'ci-00.html' + (h ? (h + '&wide=1&ns='+encodeURIComponent(ns)) : ('#wide=1&ns='+encodeURIComponent(ns))); }
+      wrap.append(bar, f);
+      wallGrid.append(wrap);
+    }
+
+    // Per-tile title updates from embedded labels
+    window.addEventListener('message', (e)=>{
+      const d = e && e.data; if(!d || d.type !== 'labelTitle') return;
+      const tile = wallGrid.querySelector('.tile[data-ns="'+d.ns+'"]');
+      if(tile){ const t = tile.querySelector('.tiletitle'); if(t) t.textContent = d.title || 'Label'; }
+    });
+
+    // Split view
+    let splitOn = false;
+    function setSplit(on){
+      splitOn = !!on;
+      splitToggle.setAttribute('aria-pressed', String(splitOn));
+      wall.style.display = 'none';
+      addTileBtn.style.display = 'none';
+      document.getElementById('stage').style.display = splitOn ? 'none' : 'block';
+      split.style.display = splitOn ? 'block' : 'none';
+      splitSelect.style.display = splitOn ? 'inline-block' : 'none';
+      if(splitOn){
+        // Left is Label, right is selected view
+        const flat = getLabel();
+        const hash = flat && Object.keys(flat).length ? ('#d='+encodeURIComponent(b64e(JSON.stringify(flat)))) : '';
+        splitLeft.src = 'ci-00.html' + (hash ? (hash + '&wide=1') : '#wide=1');
+        setRight(splitSelect.value||'deck');
+      }
+    }
+    function setRight(which){
+      if(which==='learn'){
+        const set = inferSetFromPlace(getLabel().place);
+        const params = '#open=1'+(set?('&set='+encodeURIComponent(set)):'');
+        splitRightFrame.src = 'ci-02.html'+params;
+      }else{
+        const flat = getLabel();
+        const hash = flat && Object.keys(flat).length ? ('#d='+encodeURIComponent(b64e(JSON.stringify(flat)))) : '';
+        splitRightFrame.src = 'ci-01.html'+hash;
+      }
+    }
+
+    function inferSetFromPlace(place){
+      const p=(place||'').toLowerCase();
+      if(p.includes('school')) return 'School';
+      if(p.includes('clinic')) return 'Clinic';
+      if(p.includes('toy')) return 'Toy Camera';
+      return '';
+    }
+
+    function openLabel(){
+      const flat = getLabel();
+      const hash = flat && Object.keys(flat).length ? ('#d='+encodeURIComponent(b64e(JSON.stringify(flat)))) : '';
+      frame.src = 'ci-00.html'+hash;
+      setActive('label');
+    }
+    function openDeck(){
+      const flat = getLabel();
+      const hash = flat && Object.keys(flat).length ? ('#d='+encodeURIComponent(b64e(JSON.stringify(flat)))) : '';
+      frame.src = 'ci-01.html'+hash; // supports #d=
+      setActive('deck');
+    }
+    function openLearn(){
+      const set = inferSetFromPlace(getLabel().place);
+      const params = '#open=1'+(set?('&set='+encodeURIComponent(set)):'');
+      frame.src = 'ci-02.html'+params; // ci-02 will pick mode from storage
+      setActive('learn');
+    }
+
+    // Wire buttons
+    viewLabelBtn.addEventListener('click', openLabel);
+    viewDeckBtn.addEventListener('click', openDeck);
+    viewLearnBtn.addEventListener('click', openLearn);
+    multiToggle.addEventListener('click', ()=> setMulti(!multi));
+    addTileBtn.addEventListener('click', addTile);
+    splitToggle.addEventListener('click', ()=> setSplit(!splitOn));
+    splitSelect.addEventListener('change', (e)=> setRight(e.target.value));
+    const aboutBtn = document.getElementById('aboutBtn');
+    const aboutBackdrop = document.getElementById('aboutBackdrop');
+    const aboutModal = document.getElementById('aboutModal');
+    const aboutClose = document.getElementById('aboutClose');
+    function showAbout(show){ aboutModal.style.display = show? 'block':'none'; aboutBackdrop.classList.toggle('open', !!show); aboutBackdrop.setAttribute('aria-hidden', String(!show)); }
+    aboutBtn.addEventListener('click', ()=> showAbout(true));
+    aboutClose.addEventListener('click', ()=> showAbout(false));
+    aboutBackdrop.addEventListener('click', ()=> showAbout(false));
+    // Hash routing: #view=label|deck|learn
+    function parseHash(){
+      const h=location.hash.replace(/^#/, '');
+      const m = h.match(/(?:^|&)view=([^&]+)/);
+      return m? decodeURIComponent(m[1]) : '';
+    }
+
+    function route(){
+      const v = parseHash() || 'label';
+      if(v==='deck') return openDeck();
+      if(v==='learn') return openLearn();
+      return openLabel();
+    }
+
+    window.addEventListener('hashchange', route);
+
+    // Initial
+    route();
+    // Auto-suggest multi on wide screens (non-destructive):
+    if(matchMedia('(min-width: 1200px)').matches){ setTimeout(()=>{ /* opt-in via button */ }, 0); }
+  })();
+  </script>
+</body>
+</html>
